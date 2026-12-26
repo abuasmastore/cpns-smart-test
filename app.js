@@ -57,10 +57,10 @@
     setTimeout(() => el.remove(), 4200);
   }
 
-  function openModal(title, bodyHtml) {
+  function openModal(title, bodyHtml, isWide = false) {
     $('modalContainer').innerHTML = `
       <div class="modal-backdrop" id="activeModalBackdrop">
-        <div class="modal-box">
+        <div class="modal-box ${isWide ? 'modal-wide' : ''}">
           <div class="modal-header">
             <h3 style="color:var(--navy); font-size:17px;">${esc(title)}</h3>
             <button class="modal-close" id="btnCloseModal">&times;</button>
@@ -105,6 +105,22 @@
         day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
       });
     } catch (e) { return iso; }
+  }
+
+  function buildEmbeddablePdfUrl(url) {
+    if (!url) return '';
+    const raw = String(url).trim();
+    if (!raw) return '';
+    // Google Drive file link -> gunakan /preview agar tampil inline & hyperlink di dalam PDF tetap bisa diklik
+    let m = raw.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+    if (m && m[1]) {
+      return `https://drive.google.com/file/d/${m[1]}/preview`;
+    }
+    m = raw.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([a-zA-Z0-9_-]+)/i);
+    if (m && m[1]) {
+      return `https://drive.google.com/file/d/${m[1]}/preview`;
+    }
+    return raw;
   }
 
   function extractYouTubeEmbed(url) {
@@ -949,13 +965,26 @@
     if (!m) return showPesertaPage('materials');
     callApi('participant.markMaterial', { material_id: id }, { silent: true }).catch(() => {});
     const embed = extractYouTubeEmbed(m.video_url);
+    const pdfEmbedUrl = buildEmbeddablePdfUrl(m.doc_url);
+    const hasPdf = Boolean(pdfEmbedUrl);
     openModal(m.judul, `
       <span class="badge ${m.jenis_materi === 'TWK' ? 'badge-twk' : m.jenis_materi === 'TIU' ? 'badge-tiu' : 'badge-tkp'}" style="margin-bottom:12px;">${esc(m.jenis_materi)}</span>
       ${m.image_url ? `<img src="${esc(m.image_url)}" style="max-width:100%; border-radius:8px; margin-bottom:12px;">` : ''}
       ${embed ? `<div class="video-embed"><iframe src="${esc(embed)}" allowfullscreen></iframe></div>` : ''}
-      <div style="white-space:pre-wrap; font-size:14px; line-height:1.65;">${esc(m.konten)}</div>
-      ${m.doc_url ? `<div style="margin-top:16px;"><a href="${esc(m.doc_url)}" target="_blank" class="btn btn-outline btn-sm">📄 Buka Dokumen / PDF Pendukung</a></div>` : ''}
-    `);
+      ${m.konten ? `<div style="white-space:pre-wrap; font-size:14px; line-height:1.7; margin-bottom:12px;">${esc(m.konten)}</div>` : ''}
+      ${hasPdf ? `
+        <div class="pdf-viewer-wrap">
+          <div class="pdf-viewer-toolbar">
+            <span>📄 Pratinjau PDF Materi (tautan di dalam PDF aktif &amp; dapat diklik)</span>
+            <a href="${esc(m.doc_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Buka di Tab Baru ↗</a>
+          </div>
+          <iframe class="pdf-viewer-frame" src="${esc(pdfEmbedUrl)}" title="PDF Materi ${esc(m.judul)}" allow="autoplay; fullscreen" loading="lazy"></iframe>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+          Tips: Untuk file PDF dari Google Drive, pastikan izin berbagi file disetel ke <em>Anyone with the link can view</em> agar langsung tampil dan semua tautan di dalamnya bisa diklik.
+        </div>
+      ` : ''}
+    `, hasPdf);
   };
 
   /* ==================== MESIN UJIAN CAT ==================== */
@@ -1255,6 +1284,28 @@
     showPesertaPage('result');
     await loadResultAndReview(sid);
   };
+
+
+  /* ==================== PROTEKSI KLIK KANAN & SHORTCUT SAVE/SOURCE ==================== */
+  document.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    toast('Klik kanan dinonaktifkan untuk melindungi konten aplikasi.', 'info');
+  });
+
+  document.addEventListener('keydown', function (e) {
+    const key = String(e.key || '').toLowerCase();
+    const ctrlOrMeta = e.ctrlKey || e.metaKey;
+    const isSave = ctrlOrMeta && key === 's';
+    const isViewSource = ctrlOrMeta && key === 'u';
+    const isDevToolsKey = e.key === 'F12' || (ctrlOrMeta && e.shiftKey && ['i', 'j', 'c'].includes(key));
+
+    if (isSave || isViewSource || isDevToolsKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      toast('Tindakan penyimpanan halaman / lihat kode sumber dibatasi.', 'info');
+      return false;
+    }
+  });
 
   initApp();
 })();
