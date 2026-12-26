@@ -75,6 +75,7 @@
   }
 
   function closeModal() {
+    document.body.style.overflow = '';
     $('modalContainer').innerHTML = '';
   }
 
@@ -957,6 +958,25 @@
     b.onclick = () => loadPesertaMaterials(b.dataset.matJenis);
   });
 
+  window.__togglePdfFullscreen = () => {
+    const wrap = $('pdfViewerWrap');
+    const btn = $('btnTogglePdfFs');
+    if (!wrap || !btn) return;
+    const isFs = wrap.classList.toggle('is-fullscreen');
+    btn.innerHTML = isFs ? '✕ Keluar Layar Penuh' : '⛶ Layar Penuh';
+    btn.className = 'btn btn-sm ' + (isFs ? 'btn-danger' : 'btn-primary');
+    document.body.style.overflow = isFs ? 'hidden' : '';
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const wrap = $('pdfViewerWrap');
+      if (wrap && wrap.classList.contains('is-fullscreen')) {
+        window.__togglePdfFullscreen();
+      }
+    }
+  });
+
   window.__viewMaterial = async (id) => {
     if (!_pMatCache.length) {
       try { _pMatCache = await callApi('participant.materials', { jenis_materi: '' }); } catch (e) {}
@@ -973,15 +993,17 @@
       ${embed ? `<div class="video-embed"><iframe src="${esc(embed)}" allowfullscreen></iframe></div>` : ''}
       ${m.konten ? `<div style="white-space:pre-wrap; font-size:14px; line-height:1.7; margin-bottom:12px;">${esc(m.konten)}</div>` : ''}
       ${hasPdf ? `
-        <div class="pdf-viewer-wrap">
+        <div class="pdf-viewer-wrap" id="pdfViewerWrap">
           <div class="pdf-viewer-toolbar">
-            <span>📄 Pratinjau PDF Materi (tautan di dalam PDF aktif &amp; dapat diklik)</span>
-            <a href="${esc(m.doc_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Buka di Tab Baru ↗</a>
+            <span>📄 Pembaca PDF Materi — klik tautan di dalam dokumen langsung dari pratinjau</span>
+            <div class="pdf-toolbar-actions">
+              <button type="button" id="btnTogglePdfFs" class="btn btn-primary btn-sm" onclick="window.__togglePdfFullscreen()">⛶ Layar Penuh</button>
+            </div>
           </div>
-          <iframe class="pdf-viewer-frame" src="${esc(pdfEmbedUrl)}" title="PDF Materi ${esc(m.judul)}" allow="autoplay; fullscreen" loading="lazy"></iframe>
+          <iframe class="pdf-viewer-frame" src="${esc(pdfEmbedUrl)}" title="PDF Materi ${esc(m.judul)}" allow="autoplay; fullscreen; clipboard-read; clipboard-write" allowfullscreen referrerpolicy="no-referrer-when-downgrade" loading="lazy"></iframe>
         </div>
         <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
-          Tips: Untuk file PDF dari Google Drive, pastikan izin berbagi file disetel ke <em>Anyone with the link can view</em> agar langsung tampil dan semua tautan di dalamnya bisa diklik.
+          Tekan <strong>Esc</strong> atau tombol <strong>Keluar Layar Penuh</strong> untuk kembali. Tautan internal maupun eksternal pada teks PDF aktif langsung di dalam pratinjau tanpa perlu mengunduh (untuk file Google Drive, pastikan akses berbagi disetel ke <em>Anyone with the link can view</em>).
         </div>
       ` : ''}
     `, hasPdf);
