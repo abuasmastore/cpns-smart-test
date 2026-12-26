@@ -401,13 +401,14 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">Materi Pembelajaran SKD</div>
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-navy btn-sm p-mat-filter" data-mat-jenis="">Semua</button>
-              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TWK">TWK</button>
-              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TIU">TIU</button>
-              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TKP">TKP</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-navy btn-sm p-mat-filter" data-mat-jenis="" id="btnMatCountAll">Semua (0)</button>
+              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TWK" id="btnMatCountTWK">TWK (0)</button>
+              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TIU" id="btnMatCountTIU">TIU (0)</button>
+              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TKP" id="btnMatCountTKP">TKP (0)</button>
             </div>
           </div>
+          <div class="grid-kpi" id="pMatSummaryGrid" style="margin-bottom:18px;"></div>
           <div class="grid-3" id="pMaterialsGrid"></div>
         </div>
       </div>
