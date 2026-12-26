@@ -622,3 +622,31 @@
   @media (max-width: 600px) {
     .pdf-viewer-frame { height: 420px; }
   }
+
+
+  /* ===== PDF VIEWER FULLSCREEN (TANPA TAB BARU) ===== */
+  .pdf-viewer-wrap.is-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 950 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #0B1F3A !important;
+  }
+  .pdf-viewer-wrap.is-fullscreen .pdf-viewer-toolbar {
+    background: #0B1F3A !important;
+    color: #fff !important;
+    border-bottom: 1px solid rgba(255,255,255,0.14) !important;
+    flex-shrink: 0;
+  }
+  .pdf-viewer-wrap.is-fullscreen .pdf-viewer-frame {
+    flex: 1 1 auto !important;
+    height: calc(100vh - 54px) !important;
+    width: 100% !important;
+  }
+  .pdf-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
