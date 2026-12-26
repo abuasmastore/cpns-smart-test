@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CPNS SMART TEST - Simulasi Ujian SKD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <!-- LOADER GLOBAL -->
+  <div id="globalLoader" class="loader-overlay hidden"><div class="spinner"></div></div>
+  <div id="toastWrap" class="toast-wrap"></div>
+  <div id="modalContainer"></div>
+
+  <!-- ==================== VIEW 1: LOGIN ==================== -->
+  <section id="viewLogin" class="login-wrapper">
+    <div class="login-card">
+      <div class="login-brand">
+        <div>
+          <div class="brand-row">
+            <div class="brand-logo">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+              </svg>
+            </div>
+            <div>
+              <span class="brand-pill" style="margin-bottom:0;">Platform Latihan CAT Mandiri</span>
+            </div>
+          </div>
+          <h1>CPNS SMART TEST</h1>
+          <p>Platform latihan dan simulasi Computer Assisted Test (CAT) Seleksi Kompetensi Dasar (SKD) dengan analitik skor real-time.</p>
+          <ul class="login-features">
+            <li><span class="feat-ico">✓</span> Komposisi 110 Soal SKD (TWK 30 · TIU 35 · TKP 45)</li>
+            <li><span class="feat-ico">✓</span> Pengacakan cerdas backend & anti-pengulangan soal</li>
+            <li><span class="feat-ico">✓</span> Auto-save jawaban & pemulihan sesi otomatis</li>
+            <li><span class="feat-ico">✓</span> Pembahasan lengkap, bobot TKP & grafik analitik</li>
+          </ul>
+        </div>
+        <div>
+          <div class="login-stats-mini">
+            <div><strong>110</strong><span>Total Soal</span></div>
+            <div><strong>550</strong><span>Skor Maks</span></div>
+            <div><strong>100'</strong><span>Durasi Menit</span></div>
+          </div>
+          <div style="font-size: 11.5px; color: #94A3B8; margin-top: 16px;">
+            Database terpusat &amp; terenkripsi · Versi 1.0.0
+          </div>
+        </div>
+      </div>
+      <div class="login-form-panel">
+        <h2>Masuk ke Aplikasi</h2>
+        <p class="sub">Gunakan username dan password yang diberikan Administrator.</p>
+        <div id="loginError" class="alert alert-danger hidden"></div>
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="loginUsername">Username</label>
+            <input type="text" id="loginUsername" class="form-control" placeholder="Masukkan username Anda" autocomplete="username" required>
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" class="form-control" placeholder="Masukkan password Anda" autocomplete="current-password" required>
+          </div>
+          <button type="submit" id="btnLoginSubmit" class="btn btn-primary btn-lg btn-block" style="margin-top:8px;">
+            Masuk Sekarang →
+          </button>
+        </form>
+        <div class="alert alert-info" style="margin-top: 22px; font-size: 12.5px;">
+          <strong>Keamanan Akun:</strong> Password di-hash dengan SHA-256 salted. Akun terkunci sementara 15 menit setelah 5 kali gagal login berturut-turut.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2: ADMIN SHELL ==================== -->
+  <section id="viewAdmin" class="admin-layout hidden">
+    <aside id="adminSidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-sm">CS</div>
+        <div>
+          <h3>CPNS SMART TEST</h3>
+          <span>Panel Administrator</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-admin-page="dashboard">📊 Dashboard Admin</button>
+        <button class="nav-item" data-admin-page="participants">👥 Manajemen Peserta</button>
+        <button class="nav-item" data-admin-page="questions">📝 Bank Soal SKD</button>
+        <button class="nav-item" data-admin-page="import">📥 Import Soal Massal</button>
+        <button class="nav-item" data-admin-page="materials">📚 Materi Pembelajaran</button>
+        <button class="nav-item" data-admin-page="stock">📦 Laporan Stok Soal</button>
+        <button class="nav-item" data-admin-page="settings">⚙️ Pengaturan &amp; Backup</button>
+        <button class="nav-item" data-admin-page="logs">🛡 Log Aktivitas</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div style="font-size:12.5px; color:#BFDBFE; margin-bottom:10px; font-weight:600;" id="adminUserLabel">Admin</div>
+        <button class="btn btn-outline btn-sm btn-block" id="btnAdminLogout">Keluar</button>
+      </div>
+    </aside>
+
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="btnToggleSidebar">☰</button>
+          <div class="topbar-title" id="adminPageTitle">Dashboard Admin</div>
+        </div>
+        <div style="font-size:13px; color:var(--text-muted); font-weight:500;" id="adminClockLabel"></div>
+      </header>
+
+      <main class="page-body">
+        <!-- Admin: Dashboard -->
+        <div id="adminPage-dashboard">
+          <div id="adminShortageAlert" class="alert alert-warning hidden"></div>
+          <div class="grid-kpi" id="adminKpiGrid"></div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><div class="card-title">Grafik Aktivitas Simulasi (14 Hari Terakhir)</div></div>
+              <div class="chart-box"><canvas id="chartAdminActivity"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title">Statistik Bank Soal Aktif</div></div>
+              <div class="chart-box"><canvas id="chartAdminCategory"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin: Manajemen Peserta -->
+        <div id="adminPage-participants" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Manajemen Akun Peserta</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" id="btnAddParticipant">+ Tambah Peserta</button>
+                <button class="btn btn-outline btn-sm" id="btnImportParticipantsModal">📥 Import Excel/CSV</button>
+                <button class="btn btn-outline btn-sm" id="btnExportParticipants">📤 Export CSV</button>
+                <button class="btn btn-danger btn-sm" id="btnBulkResetPwd">🔄 Reset Terpilih</button>
+              </div>
+            </div>
+            <div class="toolbar">
+              <input type="text" id="filterParticipantSearch" class="form-control" placeholder="Cari nama, username, instansi...">
+              <select id="filterParticipantStatus" class="form-control">
+                <option value="">Semua Status</option>
+                <option value="AKTIF">AKTIF</option>
+                <option value="NONAKTIF">NONAKTIF</option>
+              </select>
+              <button class="btn btn-navy btn-sm" id="btnApplyParticipantFilter">Filter</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:36px;"><input type="checkbox" id="chkAllParticipants"></th>
+                    <th>Nama Lengkap</th>
+                    <th>Username</th>
+                    <th>Instansi</th>
+                    <th>Total Simulasi</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="participantsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin: Bank Soal -->
+        <div id="adminPage-questions" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Bank Soal SKD (TWK, TIU, TKP)</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" id="btnAddQuestion">+ Tambah Soal Manual</button>
+                <button class="btn btn-outline btn-sm" id="btnDownloadQuestionTemplate">📄 Unduh Template Excel</button>
+              </div>
+            </div>
+            <div class="toolbar">
+              <select id="filterQJenis" class="form-control">
+                <option value="">Semua Jenis</option>
+                <option value="TWK">TWK</option>
+                <option value="TIU">TIU</option>
+                <option value="TKP">TKP</option>
+              </select>
+              <select id="filterQStatus" class="form-control">
+                <option value="">Semua Status</option>
+                <option value="Aktif">Aktif</option>
+                <option value="Nonaktif">Nonaktif</option>
+              </select>
+              <input type="text" id="filterQSearch" class="form-control" placeholder="Cari ID atau teks soal...">
+              <button class="btn btn-navy btn-sm" id="btnApplyQFilter">Terapkan</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID Soal</th>
+                    <th>Jenis</th>
+                    <th>Kategori / Subkategori</th>
+                    <th>Pertanyaan</th>
+                    <th>Kunci</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="questionsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin: Import Soal Massal -->
+        <div id="adminPage-import" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Import Bank Soal Massal (Excel .xlsx / CSV)</div>
+              <button class="btn btn-outline btn-sm" id="btnDownloadTemplate2">📄 Unduh Template Import</button>
+            </div>
+            <div class="alert alert-info">
+              Gunakan template standar agar kolom sesuai struktur database. Mendukung gambar melalui URL Google Drive, pencegahan duplikasi, dan pembaruan soal otomatis berdasarkan <code>question_id</code>.
+            </div>
+            <div class="form-group">
+              <label for="fileImportQuestions">Pilih File Excel (.xlsx) atau CSV</label>
+              <input type="file" id="fileImportQuestions" class="form-control" accept=".xlsx,.xls,.csv">
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn btn-navy" id="btnPreviewImportQ">🔍 Validasi &amp; Preview</button>
+              <button class="btn btn-success hidden" id="btnCommitImportQ">✅ Simpan Soal Valid ke Database</button>
+            </div>
+            <div id="importSummaryBox" class="hidden" style="margin-top:16px;"></div>
+            <div id="importPreviewWrap" class="table-wrap hidden" style="margin-top:14px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Baris</th>
+                    <th>ID Soal</th>
+                    <th>Jenis</th>
+                    <th>Subkategori</th>
+                    <th>Cuplikan Soal</th>
+                    <th>Aksi</th>
+                    <th>Validasi</th>
+                  </tr>
+                </thead>
+                <tbody id="importPreviewBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin: Materi Pembelajaran -->
+        <div id="adminPage-materials" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Manajemen Materi Pembelajaran</div>
+              <button class="btn btn-primary btn-sm" id="btnAddMaterial">+ Tambah Materi</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Urutan</th>
+                    <th>Jenis</th>
+                    <th>Judul Materi</th>
+                    <th>Media</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="materialsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin: Laporan Stok Soal -->
+        <div id="adminPage-stock" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Laporan Ketersediaan Stok Soal vs Kuota SKD (110 Soal)</div>
+              <button class="btn btn-outline btn-sm" id="btnRefreshStock">🔄 Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Jenis</th>
+                    <th>Kategori Utama</th>
+                    <th>Subkategori</th>
+                    <th>Kuota Wajib</th>
+                    <th>Stok Aktif</th>
+                    <th>Kekurangan</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="stockTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin: Pengaturan & Backup -->
+        <div id="adminPage-settings" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><div class="card-title">Pengaturan Simulasi SKD</div></div>
+              <form id="settingsForm">
+                <div id="settingsFieldsContainer"></div>
+                <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+              </form>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title">Backup Database Google Spreadsheet</div></div>
+              <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:16px;">
+                Buat salinan penuh database Google Spreadsheet ke folder aset di Google Drive.
+              </p>
+              <button class="btn btn-navy" id="btnBackupDb">💾 Buat Backup Sekarang</button>
+              <div id="backupResultBox" class="hidden alert alert-success" style="margin-top:16px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin: Log Aktivitas -->
+        <div id="adminPage-logs" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Log Aktivitas &amp; Audit Keamanan</div>
+              <button class="btn btn-outline btn-sm" id="btnRefreshLogs">🔄 Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Waktu</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Aksi</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="logsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: PESERTA SHELL ==================== -->
+  <section id="viewPeserta" class="hidden">
+    <header class="peserta-header">
+      <div class="peserta-brand">
+        <span style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,#2563EB,#0EA5E9);">🎓</span>
+        <span>CPNS SMART TEST</span>
+      </div>
+      <nav class="peserta-nav">
+        <button class="p-nav-btn active" data-peserta-page="dashboard">Dashboard</button>
+        <button class="p-nav-btn" data-peserta-page="materials">Materi</button>
+        <button class="p-nav-btn" data-peserta-page="history">Riwayat &amp; Analisis</button>
+        <button class="p-nav-btn" id="btnPesertaLogout" style="color:#FCA5A5;">Keluar</button>
+      </nav>
+    </header>
+
+    <main class="page-body">
+      <!-- Peserta: Dashboard -->
+      <div id="pesertaPage-dashboard">
+        <div class="hero-banner">
+          <div>
+            <h2 id="pWelcomeName">Selamat datang!</h2>
+            <p id="pWelcomeSub">Username: - · Siap memulai simulasi SKD CAT (110 soal)?</p>
+          </div>
+          <button class="btn btn-primary btn-lg" id="btnStartExam" style="background:#fff; color:var(--navy); box-shadow:0 8px 20px rgba(0,0,0,0.2);">
+            🚀 Mulai Simulasi SKD
+          </button>
+        </div>
+        <div id="pActiveSessionAlert" class="alert alert-warning hidden"></div>
+        <div class="grid-kpi" id="pKpiGrid"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Grafik Perkembangan Nilai</div></div>
+            <div class="chart-box"><canvas id="chartPesertaProgress"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Materi Pembelajaran Terbaru</div>
+              <button class="btn btn-outline btn-sm" id="btnGoMaterials">Lihat Semua</button>
+            </div>
+            <div id="pLatestMaterialsList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Peserta: Materi -->
+      <div id="pesertaPage-materials" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Materi Pembelajaran SKD</div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-navy btn-sm p-mat-filter" data-mat-jenis="">Semua</button>
+              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TWK">TWK</button>
+              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TIU">TIU</button>
+              <button class="btn btn-outline btn-sm p-mat-filter" data-mat-jenis="TKP">TKP</button>
+            </div>
+          </div>
+          <div class="grid-3" id="pMaterialsGrid"></div>
+        </div>
+      </div>
+
+      <!-- Peserta: Hasil & Pembahasan -->
+      <div id="pesertaPage-result" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title" id="resTitle">Hasil Simulasi SKD</div>
+            <button class="btn btn-outline btn-sm" id="btnBackToHistory">← Kembali ke Riwayat</button>
+          </div>
+          <div class="grid-kpi" id="resKpiGrid"></div>
+          <div class="grid-2">
+            <div>
+              <h4 style="color:var(--navy); margin-bottom:10px;">Perbandingan Skor vs Ambang Batas</h4>
+              <div class="chart-box"><canvas id="chartResultScores"></canvas></div>
+            </div>
+            <div>
+              <h4 style="color:var(--navy); margin-bottom:10px;">Distribusi Bobot Jawaban TKP</h4>
+              <div class="chart-box"><canvas id="chartResultTkpDist"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="reviewSectionCard">
+          <div class="card-header">
+            <div class="card-title">Pembahasan Soal Lengkap</div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;" id="reviewFilterBar">
+              <button class="btn btn-navy btn-sm rev-filter" data-filter="ALL">Semua</button>
+              <button class="btn btn-outline btn-sm rev-filter" data-filter="TWK">TWK</button>
+              <button class="btn btn-outline btn-sm rev-filter" data-filter="TIU">TIU</button>
+              <button class="btn btn-outline btn-sm rev-filter" data-filter="TKP">TKP</button>
+              <button class="btn btn-outline btn-sm rev-filter" data-filter="BENAR">Benar</button>
+              <button class="btn btn-outline btn-sm rev-filter" data-filter="SALAH">Salah</button>
+              <button class="btn btn-outline btn-sm rev-filter" data-filter="KOSONG">Kosong</button>
+            </div>
+          </div>
+          <div id="reviewListContainer"></div>
+        </div>
+      </div>
+
+      <!-- Peserta: Riwayat & Analitik -->
+      <div id="pesertaPage-history" class="hidden">
+        <div class="grid-kpi" id="histSummaryGrid"></div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Grafik Perkembangan Nilai (Total, TWK, TIU, TKP)</div></div>
+          <div class="chart-box" style="height:320px;"><canvas id="chartHistoryLines"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Riwayat Simulasi</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Simulasi Ke</th>
+                  <th>Tanggal</th>
+                  <th>TWK</th>
+                  <th>TIU</th>
+                  <th>TKP</th>
+                  <th>Total</th>
+                  <th>Durasi</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ==================== VIEW 4: CAT EXAM MODE ==================== -->
+  <section id="viewExam" class="hidden">
+    <header class="cat-header">
+      <div>
+        <div style="font-size:16px; font-weight:800;">CPNS SMART TEST — SIMULASI CAT SKD</div>
+        <div style="font-size:12px; color:#BFDBFE;" id="examHeaderMeta">110 Soal · Auto-Save Aktif</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:14px;">
+        <div style="font-size:12.5px; color:#86EFAC; font-weight:600;" id="examSaveStatus">✓ Tersimpan</div>
+        <div class="cat-timer" id="examTimer">100:00</div>
+        <button class="btn btn-danger btn-sm" id="btnFinishExam">Selesai Ujian</button>
+      </div>
+    </header>
+
+    <div class="cat-container">
+      <div class="question-panel">
+        <div class="q-meta">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="color:var(--navy); font-size:16px;" id="qMetaNumber">Soal No. 1</strong>
+            <span class="badge badge-twk" id="qMetaJenis">TWK</span>
+            <span style="font-size:12.5px; color:var(--text-muted);" id="qMetaKategori">-</span>
+          </div>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; font-weight:600; color:var(--warning);">
+            <input type="checkbox" id="chkFlagQuestion"> Tandai untuk ditinjau
+          </label>
+        </div>
+
+        <div class="q-text" id="qBodyText"></div>
+        <img id="qBodyImage" class="q-image hidden" alt="Gambar Soal">
+        <div id="qOptionsContainer"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:26px; padding-top:18px; border-top:1px solid var(--border); gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-outline" id="btnPrevQ">← Sebelumnya</button>
+          <span style="font-size:13px; color:var(--text-muted); font-weight:600;" id="qProgressText">0 dari 110 terjawab</span>
+          <button class="btn btn-primary" id="btnNextQ">Selanjutnya →</button>
+        </div>
+      </div>
+
+      <aside class="cat-nav-panel">
+        <div style="font-weight:800; color:var(--navy); font-size:14px; margin-bottom:4px;">Navigasi Nomor Soal</div>
+        <div class="cat-group-title">TWK (1 – 30)</div>
+        <div class="q-grid" id="navGridTWK"></div>
+        <div class="cat-group-title">TIU (31 – 65)</div>
+        <div class="q-grid" id="navGridTIU"></div>
+        <div class="cat-group-title">TKP (66 – 110)</div>
+        <div class="q-grid" id="navGridTKP"></div>
+        <div class="cat-legend">
+          <span><i class="dot" style="background:var(--success);"></i> Dijawab</span>
+          <span><i class="dot" style="background:var(--warning);"></i> Ditinjau</span>
+          <span><i class="dot" style="background:#fff; border:1px solid var(--border);"></i> Belum</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+    <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
