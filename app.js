@@ -958,24 +958,235 @@
     b.onclick = () => loadPesertaMaterials(b.dataset.matJenis);
   });
 
+  const PDF_STATE = { doc: null, pageNum: 1, scale: 1.25, rendering: false, pendingPage: null, fitWidth: true };
+
+  function base64ToUint8Array(base64) {
+    const raw = atob(base64);
+    const arr = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+    return arr;
+  }
+
   window.__togglePdfFullscreen = () => {
-    const wrap = $('pdfViewerWrap');
+    const wrap = $('pdfjsShell') || $('pdfViewerWrap');
     const btn = $('btnTogglePdfFs');
     if (!wrap || !btn) return;
     const isFs = wrap.classList.toggle('is-fullscreen');
     btn.innerHTML = isFs ? '✕ Keluar Layar Penuh' : '⛶ Layar Penuh';
-    btn.className = 'btn btn-sm ' + (isFs ? 'btn-danger' : 'btn-primary');
+    if (btn.classList.contains('pdfjs-btn')) {
+      btn.className = 'pdfjs-btn ' + (isFs ? 'danger' : 'primary');
+    } else {
+      btn.className = 'btn btn-sm ' + (isFs ? 'btn-danger' : 'btn-primary');
+    }
     document.body.style.overflow = isFs ? 'hidden' : '';
+    if (PDF_STATE.doc && PDF_STATE.fitWidth) {
+      renderPdfJsPage(PDF_STATE.pageNum);
+    }
   };
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      const wrap = $('pdfViewerWrap');
-      if (wrap && wrap.classList.contains('is-fullscreen')) {
-        window.__togglePdfFullscreen();
+    const wrap = $('pdfjsShell') || $('pdfViewerWrap');
+    if (!wrap) return;
+    if (e.key === 'Escape' && wrap.classList.contains('is-fullscreen')) {
+      window.__togglePdfFullscreen();
+    } else if (PDF_STATE.doc && document.activeElement.tagName !== 'INPUT') {
+      if (e.key === 'ArrowRight' && PDF_STATE.pageNum < PDF_STATE.doc.numPages) {
+        goToPdfPage(PDF_STATE.pageNum + 1);
+      } else if (e.key === 'ArrowLeft' && PDF_STATE.pageNum > 1) {
+        goToPdfPage(PDF_STATE.pageNum - 1);
       }
     }
   });
+
+  async function resolvePdfDestToPage(dest) {
+    if (!dest || !PDF_STATE.doc) return null;
+    try {
+      const explicitDest = (typeof dest === 'string') ? await PDF_STATE.doc.getDestination(dest) : dest;
+      if (!explicitDest || !explicitDest[0]) return null;
+      const pageRef = explicitDest[0];
+      const pageIdx = (typeof pageRef === 'object')
+        ? await PDF_STATE.doc.getPageIndex(pageRef)
+        : Number(pageRef);
+      return isNaN(pageIdx) ? null : pageIdx + 1;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function renderPdfJsPage(num) {
+    if (!PDF_STATE.doc) return;
+    if (PDF_STATE.rendering) {
+      PDF_STATE.pendingPage = num;
+      return;
+    }
+    PDF_STATE.rendering = true;
+    PDF_STATE.pageNum = num;
+
+    const canvas = $('pdfjsCanvas');
+    const linkLayer = $('pdfjsLinkLayer');
+    const container = $('pdfjsPageContainer');
+    const viewportEl = $('pdfjsViewport');
+    if (!canvas || !linkLayer || !container || !viewportEl) {
+      PDF_STATE.rendering = false;
+      return;
+    }
+
+    try {
+      const page = await PDF_STATE.doc.getPage(num);
+      let scale = PDF_STATE.scale;
+      if (PDF_STATE.fitWidth) {
+        const rawVp = page.getViewport({ scale: 1 });
+        const availW = Math.max(300, viewportEl.clientWidth - 44);
+        scale = Math.min(2.2, Math.max(0.6, availW / rawVp.width));
+        PDF_STATE.scale = scale;
+      }
+
+      const dpr = window.devicePixelRatio || 1;
+      const vp = page.getViewport({ scale: scale });
+      canvas.width = Math.floor(vp.width * dpr);
+      canvas.height = Math.floor(vp.height * dpr);
+      canvas.style.width = Math.floor(vp.width) + 'px';
+      canvas.style.height = Math.floor(vp.height) + 'px';
+      container.style.width = Math.floor(vp.width) + 'px';
+      container.style.height = Math.floor(vp.height) + 'px';
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+      // Render clickable link overlay (internal GoTo halaman & external URI)
+      linkLayer.innerHTML = '';
+      const annotations = await page.getAnnotations();
+      annotations.forEach((ann) => {
+        if (ann.subtype !== 'Link' || !ann.rect) return;
+        const rect = vp.convertToViewportRectangle(ann.rect);
+        const left = Math.min(rect[0], rect[2]);
+        const top = Math.min(rect[1], rect[3]);
+        const width = Math.abs(rect[2] - rect[0]);
+        const height = Math.abs(rect[3] - rect[1]);
+        if (width < 2 || height < 2) return;
+
+        const a = document.createElement('a');
+        a.className = 'pdfjs-link-item';
+        a.style.left = left + 'px';
+        a.style.top = top + 'px';
+        a.style.width = width + 'px';
+        a.style.height = height + 'px';
+
+        if (ann.dest) {
+          a.href = '#';
+          a.title = 'Lompat ke halaman tujuan di dalam PDF';
+          a.onclick = async (ev) => {
+            ev.preventDefault();
+            const target = await resolvePdfDestToPage(ann.dest);
+            if (target) {
+              goToPdfPage(target);
+              viewportEl.scrollTop = 0;
+            }
+          };
+          linkLayer.appendChild(a);
+        } else if (ann.url) {
+          a.href = ann.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.title = ann.url;
+          linkLayer.appendChild(a);
+        }
+      });
+
+      if ($('pdfjsPageInput')) $('pdfjsPageInput').value = num;
+      if ($('pdfjsPageTotal')) $('pdfjsPageTotal').textContent = '/ ' + PDF_STATE.doc.numPages;
+      if ($('pdfjsZoomPct')) $('pdfjsZoomPct').textContent = Math.round(scale * 100) + '%';
+      if ($('pdfjsPrevBtn')) $('pdfjsPrevBtn').disabled = num <= 1;
+      if ($('pdfjsNextBtn')) $('pdfjsNextBtn').disabled = num >= PDF_STATE.doc.numPages;
+    } catch (err) {
+      toast('Gagal merender halaman PDF: ' + err.message, 'error');
+    } finally {
+      PDF_STATE.rendering = false;
+      if (PDF_STATE.pendingPage !== null) {
+        const next = PDF_STATE.pendingPage;
+        PDF_STATE.pendingPage = null;
+        renderPdfJsPage(next);
+      }
+    }
+  }
+
+  function goToPdfPage(num) {
+    if (!PDF_STATE.doc) return;
+    const clamped = Math.max(1, Math.min(PDF_STATE.doc.numPages, Number(num) || 1));
+    renderPdfJsPage(clamped);
+  }
+
+  async function initPdfJsReader(material) {
+    const mount = $('pdfjsMount');
+    if (!mount) return;
+    if (!window.pdfjsLib) {
+      mount.innerHTML = `<div class="pdf-viewer-wrap" id="pdfViewerWrap"><div class="pdf-viewer-toolbar"><span>📄 Pratinjau PDF</span><button type="button" id="btnTogglePdfFs" class="btn btn-primary btn-sm" onclick="window.__togglePdfFullscreen()">⛶ Layar Penuh</button></div><iframe class="pdf-viewer-frame" src="${esc(buildEmbeddablePdfUrl(material.doc_url))}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+      return;
+    }
+
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    mount.innerHTML = `<div class="pdfjs-shell" id="pdfjsShell"><div class="pdfjs-status">⏳ Memuat dokumen PDF interaktif...</div></div>`;
+
+    try {
+      const pdfRes = await callApi('participant.getPdfBase64', { material_id: material.material_id }, { silent: true });
+      let loadingTask = null;
+      if (pdfRes && pdfRes.mode === 'BASE64' && pdfRes.base64) {
+        loadingTask = window.pdfjsLib.getDocument({ data: base64ToUint8Array(pdfRes.base64) });
+      } else if (pdfRes && pdfRes.mode === 'URL' && pdfRes.url) {
+        loadingTask = window.pdfjsLib.getDocument({ url: pdfRes.url });
+      } else if (pdfRes && pdfRes.mode === 'LARGE_DRIVE') {
+        mount.innerHTML = `<div class="pdf-viewer-wrap" id="pdfViewerWrap"><div class="pdf-viewer-toolbar"><span>📄 Pratinjau PDF (ukuran besar)</span><button type="button" id="btnTogglePdfFs" class="btn btn-primary btn-sm" onclick="window.__togglePdfFullscreen()">⛶ Layar Penuh</button></div><iframe class="pdf-viewer-frame" src="${esc(pdfRes.url)}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+        return;
+      }
+
+      PDF_STATE.doc = await loadingTask.promise;
+      PDF_STATE.pageNum = 1;
+      PDF_STATE.fitWidth = true;
+
+      mount.innerHTML = `
+        <div class="pdfjs-shell" id="pdfjsShell">
+          <div class="pdfjs-toolbar">
+            <div class="pdfjs-toolgroup">
+              <button type="button" class="pdfjs-btn" id="pdfjsPrevBtn" title="Halaman sebelumnya">◀</button>
+              <input type="number" min="1" max="${PDF_STATE.doc.numPages}" value="1" class="pdfjs-page-input" id="pdfjsPageInput">
+              <span id="pdfjsPageTotal">/ ${PDF_STATE.doc.numPages}</span>
+              <button type="button" class="pdfjs-btn" id="pdfjsNextBtn" title="Halaman berikutnya">▶</button>
+            </div>
+            <div class="pdfjs-toolgroup">
+              <button type="button" class="pdfjs-btn" id="pdfjsZoomOut" title="Perkecil">−</button>
+              <span id="pdfjsZoomPct" style="min-width:44px; text-align:center; font-weight:700;">100%</span>
+              <button type="button" class="pdfjs-btn" id="pdfjsZoomIn" title="Perbesar">+</button>
+              <button type="button" class="pdfjs-btn" id="pdfjsFitBtn" title="Sesuaikan lebar">Lebar</button>
+            </div>
+            <div class="pdfjs-toolgroup">
+              <button type="button" class="pdfjs-btn primary" id="btnTogglePdfFs" onclick="window.__togglePdfFullscreen()">⛶ Layar Penuh</button>
+            </div>
+          </div>
+          <div class="pdfjs-viewport" id="pdfjsViewport">
+            <div class="pdfjs-page-container" id="pdfjsPageContainer">
+              <canvas id="pdfjsCanvas"></canvas>
+              <div class="pdfjs-link-layer" id="pdfjsLinkLayer"></div>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+          Klik langsung tombol/teks bertautan di dalam PDF untuk melompat ke halaman tujuan (tanpa unduh). Gunakan tombol <strong>◀ / ▶</strong> atau panah keyboard, dan <strong>Esc</strong> untuk keluar layar penuh.
+        </div>`;
+
+      $('pdfjsPrevBtn').onclick = () => goToPdfPage(PDF_STATE.pageNum - 1);
+      $('pdfjsNextBtn').onclick = () => goToPdfPage(PDF_STATE.pageNum + 1);
+      $('pdfjsPageInput').onchange = (e) => goToPdfPage(e.target.value);
+      $('pdfjsZoomOut').onclick = () => { PDF_STATE.fitWidth = false; PDF_STATE.scale = Math.max(0.5, PDF_STATE.scale - 0.15); renderPdfJsPage(PDF_STATE.pageNum); };
+      $('pdfjsZoomIn').onclick = () => { PDF_STATE.fitWidth = false; PDF_STATE.scale = Math.min(3.0, PDF_STATE.scale + 0.15); renderPdfJsPage(PDF_STATE.pageNum); };
+      $('pdfjsFitBtn').onclick = () => { PDF_STATE.fitWidth = true; renderPdfJsPage(PDF_STATE.pageNum); };
+
+      await renderPdfJsPage(1);
+    } catch (e) {
+      // Fallback aman ke iframe jika PDF eksternal memblokir CORS
+      mount.innerHTML = `<div class="pdf-viewer-wrap" id="pdfViewerWrap"><div class="pdf-viewer-toolbar"><span>📄 Pratinjau PDF (mode cadangan)</span><button type="button" id="btnTogglePdfFs" class="btn btn-primary btn-sm" onclick="window.__togglePdfFullscreen()">⛶ Layar Penuh</button></div><iframe class="pdf-viewer-frame" src="${esc(buildEmbeddablePdfUrl(material.doc_url))}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+    }
+  }
 
   window.__viewMaterial = async (id) => {
     if (!_pMatCache.length) {
@@ -985,28 +1196,18 @@
     if (!m) return showPesertaPage('materials');
     callApi('participant.markMaterial', { material_id: id }, { silent: true }).catch(() => {});
     const embed = extractYouTubeEmbed(m.video_url);
-    const pdfEmbedUrl = buildEmbeddablePdfUrl(m.doc_url);
-    const hasPdf = Boolean(pdfEmbedUrl);
+    const hasPdf = Boolean(m.doc_url);
+    PDF_STATE.doc = null;
     openModal(m.judul, `
-      <span class="badge ${m.jenis_materi === 'TWK' ? 'badge-twk' : m.jenis_materi === 'TIU' ? 'badge-tiu' : 'badge-tkp'}" style="margin-bottom:12px;">${esc(m.jenis_materi)}</span>
+      <span class="badge ${m.jenis_materi === 'TWK' ? 'badge-twk' : m.jenis_materi === 'TIU' ? 'badge-tiu' : 'badge-tkp'}" style="margin-bottom:10px;">${esc(m.jenis_materi)}</span>
       ${m.image_url ? `<img src="${esc(m.image_url)}" style="max-width:100%; border-radius:8px; margin-bottom:12px;">` : ''}
       ${embed ? `<div class="video-embed"><iframe src="${esc(embed)}" allowfullscreen></iframe></div>` : ''}
-      ${m.konten ? `<div style="white-space:pre-wrap; font-size:14px; line-height:1.7; margin-bottom:12px;">${esc(m.konten)}</div>` : ''}
-      ${hasPdf ? `
-        <div class="pdf-viewer-wrap" id="pdfViewerWrap">
-          <div class="pdf-viewer-toolbar">
-            <span>📄 Pembaca PDF Materi — klik tautan di dalam dokumen langsung dari pratinjau</span>
-            <div class="pdf-toolbar-actions">
-              <button type="button" id="btnTogglePdfFs" class="btn btn-primary btn-sm" onclick="window.__togglePdfFullscreen()">⛶ Layar Penuh</button>
-            </div>
-          </div>
-          <iframe class="pdf-viewer-frame" src="${esc(pdfEmbedUrl)}" title="PDF Materi ${esc(m.judul)}" allow="autoplay; fullscreen; clipboard-read; clipboard-write" allowfullscreen referrerpolicy="no-referrer-when-downgrade" loading="lazy"></iframe>
-        </div>
-        <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
-          Tekan <strong>Esc</strong> atau tombol <strong>Keluar Layar Penuh</strong> untuk kembali. Tautan internal maupun eksternal pada teks PDF aktif langsung di dalam pratinjau tanpa perlu mengunduh (untuk file Google Drive, pastikan akses berbagi disetel ke <em>Anyone with the link can view</em>).
-        </div>
-      ` : ''}
+      ${m.konten ? `<div style="white-space:pre-wrap; font-size:14px; line-height:1.65; margin-bottom:8px;">${esc(m.konten)}</div>` : ''}
+      ${hasPdf ? `<div id="pdfjsMount"></div>` : ''}
     `, hasPdf);
+    if (hasPdf) {
+      initPdfJsReader(m);
+    }
   };
 
   /* ==================== MESIN UJIAN CAT ==================== */
