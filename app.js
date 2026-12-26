@@ -537,6 +537,7 @@
           <td>${esc(q.jenis_soal === 'TKP' ? `Bobot: ${q.bobot_a}/${q.bobot_b}/${q.bobot_c}/${q.bobot_d}/${q.bobot_e}` : q.kunci_jawaban)}</td>
           <td><span class="badge ${q.status === 'Aktif' ? 'badge-success' : 'badge-danger'}">${esc(q.status)}</span></td>
           <td style="white-space:nowrap;">
+            <button class="btn btn-primary btn-sm" onclick="window.__previewQuestion('${esc(q.question_id)}')">👁 Preview</button>
             <button class="btn btn-outline btn-sm" onclick="window.__editQuestion('${esc(q.question_id)}')">Edit</button>
             <button class="btn btn-danger btn-sm" onclick="window.__delQuestion('${esc(q.question_id)}')">Hapus</button>
           </td>
@@ -589,7 +590,11 @@
         <div id="qBobotWrap" class="hidden" style="margin-top:10px;">
           <label style="font-size:13px; font-weight:600; color:var(--navy); display:block; margin-bottom:6px;">Bobot Nilai TKP (1 - 5 per opsi)</label>
           <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px;">
-            ${['a','b','c','d','e'].map((l) => `<input class="form-control" type="number" min="1" max="5" name="bobot_${l}" value="${esc(q ? q['bobot_' + l] : 1)}" placeholder="${l.toUpperCase()}">`).join('')}
+            ${['a','b','c','d','e'].map((l) => {
+              const rawVal = q ? Number(q['bobot_' + l]) : 1;
+              const safeVal = (rawVal >= 1 && rawVal <= 5) ? rawVal : 1;
+              return `<div><small style="font-weight:700; color:var(--text-muted);">Opsi ${l.toUpperCase()}</small><input class="form-control q-bobot-input" type="number" min="1" max="5" name="bobot_${l}" value="${safeVal}" placeholder="${l.toUpperCase()}"></div>`;
+            }).join('')}
           </div>
         </div>
         <div class="form-group" style="margin-top:12px;"><label>Pembahasan Lengkap</label><textarea class="form-control" name="pembahasan">${esc(q ? q.pembahasan : '')}</textarea></div>
@@ -617,8 +622,15 @@
       };
       $('qFormKategori').onchange = syncSub;
       syncSub();
-      $('qKunciWrap').classList.toggle('hidden', j === 'TKP');
-      $('qBobotWrap').classList.toggle('hidden', j !== 'TKP');
+      const isTkp = j === 'TKP';
+      $('qKunciWrap').classList.toggle('hidden', isTkp);
+      $('qBobotWrap').classList.toggle('hidden', !isTkp);
+      // PENTING: nonaktifkan input tersembunyi agar validasi HTML5 browser tidak memblokir tombol Simpan Soal saat edit TWK/TIU
+      const kunciSel = $('qKunciWrap').querySelector('select');
+      if (kunciSel) kunciSel.disabled = isTkp;
+      document.querySelectorAll('.q-bobot-input').forEach((inp) => {
+        inp.disabled = !isTkp;
+      });
     };
     $('qFormJenis').onchange = syncDropdowns;
     syncDropdowns();
@@ -648,6 +660,59 @@
       } catch (err) { toast(err.message, 'error'); }
     };
   }
+
+  window.__previewQuestion = (qid) => {
+    const q = STATE.questionsCache.find((x) => String(x.question_id) === String(qid));
+    if (!q) return;
+    const bCls = q.jenis_soal === 'TWK' ? 'badge-twk' : q.jenis_soal === 'TIU' ? 'badge-tiu' : 'badge-tkp';
+    const opts = ['a', 'b', 'c', 'd', 'e'].map((l) => ({
+      label: l.toUpperCase(),
+      text: q['opsi_' + l] || '',
+      img: q['opsi_' + l + '_img'] || '',
+      bobot: Number(q['bobot_' + l]) || 0
+    }));
+    openModal('Preview Tampilan Soal Peserta — ' + q.question_id, `
+      <div class="alert alert-info" style="font-size:12.5px; margin-bottom:14px;">
+        Ini adalah simulasi tampilan soal saat dikerjakan peserta di layar CAT. Periksa teks, gambar, opsi jawaban, dan kunci sebelum diaktifkan.
+      </div>
+      <div class="question-panel" style="padding:20px; margin-bottom:16px;">
+        <div class="q-meta">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="color:var(--navy); font-size:15px;">Soal Contoh</strong>
+            <span class="badge ${bCls}">${esc(q.jenis_soal)}</span>
+            <span style="font-size:12.5px; color:var(--text-muted);">${esc(q.kategori)} · ${esc(q.subkategori)}</span>
+          </div>
+          <span class="badge ${q.status === 'Aktif' ? 'badge-success' : 'badge-danger'}">${esc(q.status)}</span>
+        </div>
+        <div class="q-text">${esc(q.pertanyaan)}</div>
+        ${q.image_url ? `<img src="${esc(q.image_url)}" class="q-image" alt="Gambar Soal">` : ''}
+        <div>
+          ${opts.map((opt) => {
+            const isKey = q.jenis_soal === 'TKP' ? opt.bobot === 5 : String(q.kunci_jawaban).toUpperCase() === opt.label;
+            return `
+              <div class="option-item ${isKey ? 'selected' : ''}" style="cursor:default;">
+                <div class="opt-letter">${esc(opt.label)}</div>
+                <div style="flex:1;">
+                  <div>${esc(opt.text)} ${isKey ? '<strong style="color:var(--success); margin-left:6px;">✓ Kunci / Skor Tertinggi</strong>' : ''}</div>
+                  ${opt.img ? `<img src="${esc(opt.img)}" class="opt-img" alt="Opsi ${esc(opt.label)}">` : ''}
+                </div>
+                ${q.jenis_soal === 'TKP' ? `<span class="badge badge-twk">Bobot ${opt.bobot}</span>` : ''}
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+      ${(q.pembahasan || q.pembahasan_img) ? `
+        <div class="pembahasan-box" style="margin-bottom:16px;">
+          <strong>Pembahasan Admin:</strong>
+          <div style="white-space:pre-wrap; margin-top:4px;">${esc(q.pembahasan || '-')}</div>
+          ${q.pembahasan_img ? `<img src="${esc(q.pembahasan_img)}" style="max-width:100%; border-radius:8px; margin-top:8px;">` : ''}
+        </div>` : ''}
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn btn-outline" onclick="window.__closeModal()">Tutup</button>
+        <button type="button" class="btn btn-primary" onclick="window.__editQuestion('${esc(q.question_id)}')">✏ Edit Soal Ini</button>
+      </div>
+    `, true);
+  };
 
   $('btnAddQuestion').onclick = () => openQuestionModal(null);
   window.__editQuestion = (qid) => {
@@ -939,8 +1004,29 @@
   let _pMatCache = [];
   async function loadPesertaMaterials(jenis) {
     try {
-      const list = await callApi('participant.materials', { jenis_materi: jenis });
-      _pMatCache = list;
+      // Ambil seluruh materi published agar jumlah Semua / TWK / TIU / TKP selalu akurat
+      const allList = await callApi('participant.materials', { jenis_materi: '' });
+      _pMatCache = allList;
+      const countAll = allList.length;
+      const countTWK = allList.filter((m) => String(m.jenis_materi).toUpperCase() === 'TWK').length;
+      const countTIU = allList.filter((m) => String(m.jenis_materi).toUpperCase() === 'TIU').length;
+      const countTKP = allList.filter((m) => String(m.jenis_materi).toUpperCase() === 'TKP').length;
+
+      if ($('btnMatCountAll')) $('btnMatCountAll').textContent = `Semua (${countAll})`;
+      if ($('btnMatCountTWK')) $('btnMatCountTWK').textContent = `TWK (${countTWK})`;
+      if ($('btnMatCountTIU')) $('btnMatCountTIU').textContent = `TIU (${countTIU})`;
+      if ($('btnMatCountTKP')) $('btnMatCountTKP').textContent = `TKP (${countTKP})`;
+
+      if ($('pMatSummaryGrid')) {
+        $('pMatSummaryGrid').innerHTML = `
+          <div class="kpi-card navy"><div class="kpi-label">Total Semua Materi</div><div class="kpi-value">${countAll}</div><div class="kpi-sub">Materi tersedia untuk dipelajari</div></div>
+          <div class="kpi-card"><div class="kpi-label">Materi TWK</div><div class="kpi-value">${countTWK}</div><div class="kpi-sub">Wawasan Kebangsaan</div></div>
+          <div class="kpi-card warning"><div class="kpi-label">Materi TIU</div><div class="kpi-value">${countTIU}</div><div class="kpi-sub">Intelegensia Umum</div></div>
+          <div class="kpi-card success"><div class="kpi-label">Materi TKP</div><div class="kpi-value">${countTKP}</div><div class="kpi-sub">Karakteristik Pribadi</div></div>
+        `;
+      }
+
+      const list = jenis ? allList.filter((m) => String(m.jenis_materi).toUpperCase() === String(jenis).toUpperCase()) : allList;
       document.querySelectorAll('.p-mat-filter').forEach((b) => {
         const active = b.dataset.matJenis === jenis;
         b.className = 'btn btn-sm p-mat-filter ' + (active ? 'btn-navy' : 'btn-outline');
