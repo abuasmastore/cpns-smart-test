@@ -650,3 +650,116 @@
     width: 100% !important;
   }
   .pdf-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+
+  /* ===== PDF.JS INTERACTIVE VIEWER (SUPPORT INTERNAL PAGE LINKS) ===== */
+  .pdfjs-shell {
+    display: flex;
+    flex-direction: column;
+    background: #E2E8F0;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-top: 12px;
+  }
+  .pdfjs-shell.is-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 950 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    width: 100vw !important;
+    height: 100vh !important;
+  }
+  .pdfjs-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 9px 14px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .pdfjs-toolgroup {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pdfjs-btn {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .pdfjs-btn:hover:not(:disabled) { background: rgba(255,255,255,0.24); }
+  .pdfjs-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .pdfjs-btn.primary { background: var(--blue); border-color: var(--blue); }
+  .pdfjs-btn.danger { background: var(--danger); border-color: var(--danger); }
+  .pdfjs-page-input {
+    width: 52px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    text-align: center;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .pdfjs-page-input:focus { outline: none; background: #fff; color: var(--navy); }
+  .pdfjs-viewport {
+    position: relative;
+    overflow: auto;
+    height: 540px;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    background: #CBD5E1;
+  }
+  .pdfjs-shell.is-fullscreen .pdfjs-viewport {
+    flex: 1 1 auto;
+    height: calc(100vh - 50px);
+  }
+  .pdfjs-page-container {
+    position: relative;
+    background: #fff;
+    box-shadow: 0 10px 30px rgba(11, 31, 58, 0.22);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .pdfjs-page-container canvas {
+    display: block;
+  }
+  .pdfjs-link-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .pdfjs-link-item {
+    position: absolute;
+    pointer-events: auto;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.14s, box-shadow 0.14s;
+  }
+  .pdfjs-link-item:hover {
+    background: rgba(37, 99, 235, 0.16);
+    box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.55);
+  }
+  .pdfjs-status {
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--navy);
+    font-size: 14px;
+    font-weight: 600;
+  }
