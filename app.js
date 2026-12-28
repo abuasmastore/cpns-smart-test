@@ -354,8 +354,10 @@
           <td><code>${esc(p.username)}</code></td>
           <td>${esc(p.instansi || '-')}</td>
           <td>${p.total_simulasi}</td>
+          <td><span class="badge ${String(p.tipe_akses || 'FULL').toUpperCase() === 'TRIAL' ? 'badge-warning' : 'badge-success'}">${esc(String(p.tipe_akses || 'FULL').toUpperCase())}</span></td>
           <td><span class="badge ${p.status === 'AKTIF' ? 'badge-success' : 'badge-danger'}">${esc(p.status)}</span></td>
           <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="window.__setTier('${esc(p.participant_id)}','${String(p.tipe_akses || 'FULL').toUpperCase() === 'TRIAL' ? 'FULL' : 'TRIAL'}')">${String(p.tipe_akses || 'FULL').toUpperCase() === 'TRIAL' ? 'Set FULL' : 'Set TRIAL'}</button>
             <button class="btn btn-outline btn-sm" onclick="window.__resetPwd('${esc(p.user_id)}')">Reset Pwd</button>
             <button class="btn btn-outline btn-sm" onclick="window.__toggleStatus('${esc(p.user_id)}','${p.status === 'AKTIF' ? 'NONAKTIF' : 'AKTIF'}')">${p.status === 'AKTIF' ? 'Nonaktifkan' : 'Aktifkan'}</button>
             <button class="btn btn-danger btn-sm" onclick="window.__delParticipant('${esc(p.participant_id)}','${esc(p.full_name)}')">Hapus</button>
@@ -402,7 +404,7 @@
           <div class="form-group"><label>Email</label><input class="form-control" type="email" name="email"></div>
           <div class="form-group"><label>No. HP</label><input class="form-control" name="phone"></div>
         </div>
-        <div class="form-group"><label>Instansi / Formasi Tujuan</label><input class="form-control" name="instansi"></div>
+        <div class="grid-2"><div class="form-group"><label>Instansi / Formasi Tujuan</label><input class="form-control" name="instansi"></div><div class="form-group"><label>Tipe Akses</label><select class="form-control" name="tipe_akses"><option value="FULL">FULL (Akses Penuh)</option><option value="TRIAL">TRIAL (Terbatas)</option></select></div></div>
         <button type="submit" class="btn btn-primary btn-block">Buat Akun Otomatis &amp; Generate Password</button>
       </form>
     `);
@@ -427,6 +429,13 @@
   };
 
   window.__closeModal = closeModal;
+  window.__setTier = async (pid, nextTier) => {
+    try {
+      await callApi('admin.participants.setTier', { participant_id: pid, tipe_akses: nextTier });
+      toast('Tipe akses peserta diubah menjadi ' + nextTier, 'success');
+      loadAdminParticipants();
+    } catch (e) { toast(e.message, 'error'); }
+  };
   window.__resetPwd = async (userId) => {
     if (!confirm('Reset password akun ini dengan password acak baru?')) return;
     try {
@@ -958,7 +967,7 @@
     try {
       const data = await callApi('participant.dashboard');
       $('pWelcomeName').textContent = `Selamat datang, ${data.participant.full_name}!`;
-      $('pWelcomeSub').textContent = `Username: ${data.participant.username} · Durasi Simulasi: ${data.durationMinutes} menit · 110 Soal SKD`;
+      $('pWelcomeSub').textContent = `Username: ${data.participant.username} · Status: ${String(data.participant.tipe_akses || 'FULL').toUpperCase() === 'TRIAL' ? 'PESERTA TRIAL (Terbatas)' : 'FULL AKSES'} · Durasi: ${data.durationMinutes} menit`;
       const s = data.stats;
       $('pKpiGrid').innerHTML = `
         <div class="kpi-card navy"><div class="kpi-label">Total Simulasi</div><div class="kpi-value">${s.totalSimulasi}</div></div>
@@ -1032,18 +1041,33 @@
         `;
       }
 
+      const unlockedMatIds = new Set();
+      if (isTrialUser()) {
+        ['TWK', 'TIU', 'TKP'].forEach((j) => {
+          const first = allList.find((m) => String(m.jenis_materi).toUpperCase() === j);
+          if (first) unlockedMatIds.add(first.material_id);
+        });
+      }
       const list = jenis ? allList.filter((m) => String(m.jenis_materi).toUpperCase() === String(jenis).toUpperCase()) : allList;
       document.querySelectorAll('.p-mat-filter').forEach((b) => {
         const active = b.dataset.matJenis === jenis;
         b.className = 'btn btn-sm p-mat-filter ' + (active ? 'btn-navy' : 'btn-outline');
       });
-      $('pMaterialsGrid').innerHTML = list.length ? list.map((m) => `
-        <div class="material-card">
-          <div><span class="badge ${m.jenis_materi === 'TWK' ? 'badge-twk' : m.jenis_materi === 'TIU' ? 'badge-tiu' : 'badge-tkp'}">${esc(m.jenis_materi)}</span></div>
+      $('pMaterialsGrid').innerHTML = list.length ? list.map((m) => {
+        const locked = isTrialUser() && !unlockedMatIds.has(m.material_id);
+        return `
+        <div class="material-card ${locked ? 'is-locked-card' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span class="badge ${m.jenis_materi === 'TWK' ? 'badge-twk' : m.jenis_materi === 'TIU' ? 'badge-tiu' : 'badge-tkp'}">${esc(m.jenis_materi)}</span>
+            ${locked ? '<span class="lock-chip">🔒 Terkunci</span>' : ''}
+          </div>
           <h4 style="color:var(--navy);">${esc(m.judul)}</h4>
           <p style="font-size:13px; color:var(--text-muted);">${esc(String(m.konten || '').substring(0, 120))}...</p>
-          <button class="btn btn-primary btn-sm" style="margin-top:auto;" onclick="window.__viewMaterial('${esc(m.material_id)}')">Buka Materi</button>
-        </div>`).join('') : '<p style="color:var(--text-muted);">Belum ada materi pada kategori ini.</p>';
+          ${locked
+            ? `<button class="btn btn-outline btn-sm" style="margin-top:auto;" onclick="window.__showTrialLockedModal('Materi ${esc(m.jenis_materi)}: ${esc(m.judul)}')">🔒 Aktivasi untuk Membuka</button>`
+            : `<button class="btn btn-primary btn-sm" style="margin-top:auto;" onclick="window.__viewMaterial('${esc(m.material_id)}')">Buka Materi</button>`}
+        </div>`;
+      }).join('') : '<p style="color:var(--text-muted);">Belum ada materi pada kategori ini.</p>';
     } catch (e) { toast(e.message, 'error'); }
   }
   document.querySelectorAll('.p-mat-filter').forEach((b) => {
@@ -1319,7 +1343,11 @@
       renderQuestion(0);
       startExamTimer(data.session.deadline_at, data.session.server_now);
     } catch (e) {
-      toast(e.message, 'error');
+      if (String(e.message).includes('TRIAL_LIMIT_REACHED')) {
+        window.__showTrialLockedModal('Simulasi SKD Tanpa Batas');
+      } else {
+        toast(e.message, 'error');
+      }
     }
   };
 
@@ -1665,7 +1693,7 @@
           <div class="form-group"><label>Urutan</label><input type="number" class="form-control" name="urutan" value="${esc(v ? v.urutan : 1)}"></div>
         </div>
         <div class="form-group"><label>Judul Video *</label><input class="form-control" name="judul" value="${esc(v ? v.judul : '')}" required></div>
-        <div class="form-group"><label>Link Video YouTube *</label><input class="form-control" name="video_url" value="${esc(v ? v.video_url : '')}" placeholder="https://youtu.be/..." required></div>
+        <div class="form-group"><label>Link Video (YouTube atau Google Drive) *</label><input class="form-control" name="video_url" value="${esc(v ? v.video_url : '')}" placeholder="https://youtu.be/... atau https://drive.google.com/file/d/..." required></div>
         <div class="form-group"><label>Deskripsi Singkat</label><textarea class="form-control" name="deskripsi">${esc(v ? v.deskripsi : '')}</textarea></div>
         <div class="form-group">
           <label>Status Publikasi</label>
@@ -1809,16 +1837,22 @@
     $('pVideosGrid').innerHTML = filtered.length ? filtered.map((v) => {
       const ytId = extractYouTubeId(v.video_url);
       const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '';
+      const firstUnlockedVidId = _pVideosCache.length ? _pVideosCache[0].video_id : '';
+      const isVideoLocked = isTrialUser() && v.video_id !== firstUnlockedVidId;
+      const isDriveVid = isGoogleDriveUrl(v.video_url);
       const bCls = v.jenis_materi === 'TWK' ? 'badge-twk' : v.jenis_materi === 'TIU' ? 'badge-tiu' : v.jenis_materi === 'TKP' ? 'badge-tkp' : 'badge-warning';
       return `
-        <div class="video-card" onclick="window.__playVideo('${esc(v.video_id)}')">
+        <div class="video-card ${isVideoLocked ? 'is-locked-card' : ''}" onclick="${isVideoLocked ? `window.__showTrialLockedModal('Video: ${esc(v.judul)}')` : `window.__playVideo('${esc(v.video_id)}')`}">
           <div class="video-thumb-wrap">
-            ${thumb ? `<img src="${esc(thumb)}" alt="${esc(v.judul)}" loading="lazy">` : ''}
-            <div class="video-play-btn"><div class="video-play-circle">▶</div></div>
+            ${thumb ? `<img src="${esc(thumb)}" alt="${esc(v.judul)}" loading="lazy">` : `<div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#DBEAFE; font-weight:700; font-size:13px;">${isDriveVid ? '📁 Video Google Drive' : '🎬 Video Materi'}</div>`}
+            <div class="video-play-btn"><div class="video-play-circle">${isVideoLocked ? '🔒' : '▶'}</div></div>
             ${v.durasi ? `<span class="video-duration">${esc(v.durasi)}</span>` : ''}
           </div>
           <div class="video-body">
-            <div><span class="badge ${bCls}">${esc(v.jenis_materi)}</span></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span class="badge ${bCls}">${esc(v.jenis_materi)}</span>
+              ${isVideoLocked ? '<span class="lock-chip">🔒 Terkunci</span>' : ''}
+            </div>
             <div class="video-title">${esc(v.judul)}</div>
             <div class="video-desc">${esc(String(v.deskripsi || '').substring(0, 95))}${String(v.deskripsi || '').length > 95 ? '...' : ''}</div>
           </div>
@@ -1834,13 +1868,13 @@
   window.__playVideo = (id) => {
     const v = _pVideosCache.find((x) => x.video_id === id);
     if (!v) return;
-    const embed = extractYouTubeEmbed(v.video_url);
+    const embed = buildEmbeddableVideoUrl(v.video_url);
     openModal(v.judul, `
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
         <span class="badge ${v.jenis_materi === 'TWK' ? 'badge-twk' : v.jenis_materi === 'TIU' ? 'badge-tiu' : v.jenis_materi === 'TKP' ? 'badge-tkp' : 'badge-warning'}">${esc(v.jenis_materi)}</span>
         ${v.durasi ? `<small style="color:var(--text-muted); font-weight:600;">⏱ Durasi: ${esc(v.durasi)}</small>` : ''}
       </div>
-      ${embed ? `<div class="video-embed"><iframe src="${esc(embed)}?rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>` : `<div class="alert alert-warning">Format link video belum dikenali. <a href="${esc(v.video_url)}" target="_blank">Buka Video ↗</a></div>`}
+      ${embed ? `<div class="video-embed"><iframe src="${esc(embed)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>` : `<div class="alert alert-warning">Format link video belum dikenali. <a href="${esc(v.video_url)}" target="_blank">Buka Video ↗</a></div>`}
       ${v.deskripsi ? `<div style="white-space:pre-wrap; font-size:14px; line-height:1.65; margin-top:10px; color:var(--text-secondary);">${esc(v.deskripsi)}</div>` : ''}
     `, true);
   };
@@ -1873,7 +1907,7 @@
             <small style="color:var(--text-muted);">${formatDate(it.created_at)}</small>
           </div>
           <div style="white-space:pre-wrap; font-size:14px; line-height:1.65; color:var(--text-secondary);">${esc(it.isi)}</div>
-          ${it.link_url ? `<div style="margin-top:12px;"><a href="${esc(it.link_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Buka Tautan Terkait ↗</a></div>` : ''}
+          ${it.link_url ? `<div style="margin-top:12px;"><button type="button" class="btn btn-primary btn-sm" onclick="window.__previewInfoFile('${esc(it.announcement_id)}')">📄 Lihat Pratinjau Berkas</button></div>` : ''}
         </div>`;
     }).join('') : '<p style="color:var(--text-muted);">Belum ada informasi pada kategori ini.</p>';
   }
@@ -1881,6 +1915,167 @@
   document.querySelectorAll('.p-info-filter').forEach((b) => {
     b.onclick = () => { _pInfoKatFilter = b.dataset.infoKat; renderPesertaInfoList(); };
   });
+
+
+  /* ==================== AKTIVASI TRIAL & WHATSAPP ADMIN ==================== */
+  const ADMIN_WA_NUMBER = '6282225245212';
+  const ADMIN_WA_DISPLAY = '082225245212';
+
+  function isTrialUser() {
+    return STATE.user && String(STATE.user.role).toUpperCase() === 'PESERTA' &&
+           String(STATE.user.tipe_akses || 'FULL').toUpperCase() === 'TRIAL';
+  }
+
+  window.__showTrialLockedModal = (featureLabel) => {
+    const uname = STATE.user ? STATE.user.username : '-';
+    const fname = STATE.user ? (STATE.user.full_name || uname) : '-';
+    const msg = encodeURIComponent(`Halo Admin CPNS SMART TEST, saya ingin aktivasi akun *Full Akses*.\nNama: ${fname}\nUsername: ${uname}\nFitur yang ingin diakses: ${featureLabel}`);
+    const waUrl = `https://wa.me/${ADMIN_WA_NUMBER}?text=${msg}`;
+    openModal('🔒 Fitur Terkunci — Akun Peserta Trial', `
+      <div style="text-align:center; padding:8px 4px;">
+        <div style="font-size:42px; margin-bottom:8px;">🔒</div>
+        <h3 style="color:var(--navy); margin-bottom:8px;">Aktivasi Full Akses Diperlukan</h3>
+        <p style="font-size:14px; color:var(--text-secondary); line-height:1.65; margin-bottom:16px;">
+          Akun Anda saat ini terdaftar sebagai <strong>Peserta Trial</strong> dengan batas akses:
+        </p>
+        <div style="text-align:left; background:var(--warning-soft); border:1px solid var(--warning-border); border-radius:10px; padding:14px 16px; margin-bottom:18px; font-size:13.5px; color:#92400E;">
+          <div>• Simulasi SKD maksimal <strong>1×</strong></div>
+          <div>• Materi Pembelajaran maksimal <strong>1 materi</strong> per kategori (TWK, TIU, TKP)</div>
+          <div>• Video Pembahasan maksimal <strong>1 video</strong></div>
+        </div>
+        <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:18px;">
+          Untuk membuka <strong>seluruh fitur tanpa batas</strong> (${esc(featureLabel)}), silakan hubungi Admin untuk aktivasi akun:
+        </p>
+        <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-lg btn-block" style="margin-bottom:10px;">
+          💬 Hubungi Admin via WhatsApp (${ADMIN_WA_DISPLAY})
+        </a>
+        <button type="button" class="btn btn-outline btn-block" onclick="window.__closeModal()">Kembali</button>
+      </div>
+    `);
+  };
+
+  function buildEmbeddableVideoUrl(url) {
+    if (!url) return '';
+    const raw = String(url).trim();
+    const yt = extractYouTubeEmbed(raw);
+    if (yt) return yt + '?rel=0';
+    // Dukungan link video Google Drive agar langsung diputar di dalam platform
+    let m = raw.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+    if (m && m[1]) return `https://drive.google.com/file/d/${m[1]}/preview`;
+    m = raw.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([a-zA-Z0-9_-]+)/i);
+    if (m && m[1]) return `https://drive.google.com/file/d/${m[1]}/preview`;
+    return raw;
+  }
+
+  function isGoogleDriveUrl(url) {
+    return /drive\.google\.com/i.test(String(url || ''));
+  }
+
+  window.__previewInfoFile = (id) => {
+    const it = _pInfoCache.find((x) => x.announcement_id === id);
+    if (!it || !it.link_url) return;
+    const embedUrl = buildEmbeddablePdfUrl(it.link_url);
+    const isDrive = isGoogleDriveUrl(it.link_url);
+    const isPdf = /\.pdf(\?|$)/i.test(it.link_url) || isDrive;
+    if (!isPdf) {
+      window.open(it.link_url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    PDF_STATE.doc = null;
+    openModal('Pratinjau Berkas — ' + it.judul, `
+      <div id="pdfjsMount"></div>
+    `, true);
+    // Gunakan PDF.js interaktif untuk PDF Drive/langsung, fallback iframe Drive
+    (async () => {
+      const mount = $('pdfjsMount');
+      if (!mount) return;
+      if (isDrive && window.pdfjsLib) {
+        mount.innerHTML = `<div class="pdfjs-shell" id="pdfjsShell"><div class="pdfjs-status">⏳ Memuat pratinjau berkas...</div></div>`;
+        try {
+          const pdfRes = await callApi('participant.getAnnouncementPdfBase64', { announcement_id: it.announcement_id }, { silent: true });
+          if (pdfRes && pdfRes.mode === 'BASE64' && pdfRes.base64) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            const loadingTask = window.pdfjsLib.getDocument({ data: base64ToUint8Array(pdfRes.base64) });
+            PDF_STATE.doc = await loadingTask.promise;
+            PDF_STATE.pageNum = 1;
+            PDF_STATE.fitWidth = true;
+            mount.innerHTML = `
+              <div class="pdfjs-shell" id="pdfjsShell">
+                <div class="pdfjs-toolbar">
+                  <div class="pdfjs-toolgroup">
+                    <button type="button" class="pdfjs-btn" id="pdfjsPrevBtn">◀</button>
+                    <input type="number" min="1" max="${PDF_STATE.doc.numPages}" value="1" class="pdfjs-page-input" id="pdfjsPageInput">
+                    <span id="pdfjsPageTotal">/ ${PDF_STATE.doc.numPages}</span>
+                    <button type="button" class="pdfjs-btn" id="pdfjsNextBtn">▶</button>
+                  </div>
+                  <div class="pdfjs-toolgroup">
+                    <button type="button" class="pdfjs-btn" id="pdfjsZoomOut">−</button>
+                    <span id="pdfjsZoomPct" style="min-width:44px; text-align:center; font-weight:700;">100%</span>
+                    <button type="button" class="pdfjs-btn" id="pdfjsZoomIn">+</button>
+                    <button type="button" class="pdfjs-btn" id="pdfjsFitBtn">Lebar</button>
+                  </div>
+                  <div class="pdfjs-toolgroup">
+                    <button type="button" class="pdfjs-btn primary" id="btnTogglePdfFs" onclick="window.__togglePdfFullscreen()">⛶ Layar Penuh</button>
+                  </div>
+                </div>
+                <div class="pdfjs-viewport" id="pdfjsViewport">
+                  <div class="pdfjs-page-container" id="pdfjsPageContainer">
+                    <canvas id="pdfjsCanvas"></canvas>
+                    <div class="pdfjs-link-layer" id="pdfjsLinkLayer"></div>
+                  </div>
+                </div>
+              </div>`;
+            $('pdfjsPrevBtn').onclick = () => goToPdfPage(PDF_STATE.pageNum - 1);
+            $('pdfjsNextBtn').onclick = () => goToPdfPage(PDF_STATE.pageNum + 1);
+            $('pdfjsPageInput').onchange = (e) => goToPdfPage(e.target.value);
+            $('pdfjsZoomOut').onclick = () => { PDF_STATE.fitWidth = false; PDF_STATE.scale = Math.max(0.5, PDF_STATE.scale - 0.15); renderPdfJsPage(PDF_STATE.pageNum); };
+            $('pdfjsZoomIn').onclick = () => { PDF_STATE.fitWidth = false; PDF_STATE.scale = Math.min(3.0, PDF_STATE.scale + 0.15); renderPdfJsPage(PDF_STATE.pageNum); };
+            $('pdfjsFitBtn').onclick = () => { PDF_STATE.fitWidth = true; renderPdfJsPage(PDF_STATE.pageNum); };
+            await renderPdfJsPage(1);
+            return;
+          }
+        } catch (err) {}
+      }
+      mount.innerHTML = `<div class="pdf-viewer-wrap" id="pdfViewerWrap"><div class="pdf-viewer-toolbar"><span>📄 Pratinjau Berkas Informasi</span><button type="button" id="btnTogglePdfFs" class="btn btn-primary btn-sm" onclick="window.__togglePdfFullscreen()">⛶ Layar Penuh</button></div><iframe class="pdf-viewer-frame" src="${esc(embedUrl)}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+    })();
+  };
+
+  if ($('btnOpenRegisterTrial')) {
+    $('btnOpenRegisterTrial').onclick = () => {
+      openModal('Daftar Akun Peserta Trial', `
+        <form id="formRegisterTrial">
+          <div class="alert alert-info" style="font-size:12.5px;">
+            Akun mandiri otomatis aktif sebagai <strong>Peserta Trial</strong> (1× simulasi, 1 materi per kategori, 1 video). Username dibuat otomatis &amp; unik dari nama Anda.
+          </div>
+          <div class="form-group"><label>Nama Lengkap *</label><input class="form-control" name="full_name" placeholder="Contoh: Andi Saputra" required></div>
+          <div class="grid-2">
+            <div class="form-group"><label>Email</label><input class="form-control" type="email" name="email" placeholder="opsional"></div>
+            <div class="form-group"><label>No. WhatsApp</label><input class="form-control" name="phone" placeholder="08xxxxxxxxxx"></div>
+          </div>
+          <div class="form-group"><label>Instansi / Formasi Tujuan</label><input class="form-control" name="instansi" placeholder="opsional"></div>
+          <div class="form-group"><label>Password (min. 8 karakter) *</label><input class="form-control" type="password" name="password" minlength="8" placeholder="Buat password Anda" required></div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg">Daftar Sekarang</button>
+        </form>
+      `);
+      $('formRegisterTrial').onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const res = await callApi('auth.registerTrial', Object.fromEntries(new FormData(e.target).entries()));
+          openModal('✅ Pendaftaran Berhasil!', `
+            <div class="alert alert-success">Akun <strong>Peserta Trial</strong> Anda telah aktif. Catat username di bawah ini untuk login!</div>
+            <p style="margin-bottom:8px;"><strong>Nama:</strong> ${esc(res.full_name)}</p>
+            <p style="margin-bottom:8px;"><strong>Username Login:</strong> <code style="font-size:17px; background:#EFF6FF; padding:4px 10px; border-radius:6px; color:var(--navy);">${esc(res.username)}</code></p>
+            <p style="margin-bottom:16px;"><strong>Status Akun:</strong> <span class="badge badge-warning">TRIAL</span></p>
+            <button type="button" class="btn btn-navy btn-block" id="btnUseRegisteredUser">Gunakan Username untuk Login</button>
+          `);
+          $('btnUseRegisteredUser').onclick = () => {
+            closeModal();
+            if ($('loginUsername')) $('loginUsername').value = res.username;
+          };
+        } catch (err) { toast(err.message, 'error'); }
+      };
+    };
+  }
 
   initApp();
 })();
