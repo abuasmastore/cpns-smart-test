@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CPNS SMART TEST - Simulasi Ujian SKD</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232563EB'/%3E%3Cstop offset='100%25' stop-color='%230EA5E9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 14L8 26l24 12 24-12L32 14z' fill='%23fff'/%3E%3Cpath d='M16 32v10c0 4 7 8 16 8s16-4 16-8V32L32 40 16 32z' fill='%23DBEAFE'/%3E%3Crect x='50' y='26' width='4' height='16' rx='2' fill='%23FDE68A'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -72,7 +73,11 @@
             Masuk Sekarang →
           </button>
         </form>
-        <div class="alert alert-info" style="margin-top: 22px; font-size: 12.5px;">
+        <div style="text-align:center; margin-top:16px; font-size:13.5px; color:var(--text-muted);">
+          Belum punya akun?
+          <button type="button" id="btnOpenRegisterTrial" style="background:none; border:none; color:var(--blue); font-weight:700; cursor:pointer; text-decoration:underline; font-family:inherit; font-size:13.5px;">Daftar Akun Trial Gratis</button>
+        </div>
+        <div class="alert alert-info" style="margin-top: 16px; font-size: 12.5px;">
           <strong>Keamanan Akun:</strong> Password di-hash dengan SHA-256 salted. Akun terkunci sementara 15 menit setelah 5 kali gagal login berturut-turut.
         </div>
       </div>
@@ -163,6 +168,7 @@
                     <th>Username</th>
                     <th>Instansi</th>
                     <th>Total Simulasi</th>
+                    <th>Tipe Akses</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
