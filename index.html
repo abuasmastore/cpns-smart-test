@@ -95,6 +95,8 @@
         <button class="nav-item" data-admin-page="questions">📝 Bank Soal SKD</button>
         <button class="nav-item" data-admin-page="import">📥 Import Soal Massal</button>
         <button class="nav-item" data-admin-page="materials">📚 Materi Pembelajaran</button>
+        <button class="nav-item" data-admin-page="videos">🎬 Video Pembahasan</button>
+        <button class="nav-item" data-admin-page="info">📢 Info &amp; Pengumuman</button>
         <button class="nav-item" data-admin-page="stock">📦 Laporan Stok Soal</button>
         <button class="nav-item" data-admin-page="settings">⚙️ Pengaturan &amp; Backup</button>
         <button class="nav-item" data-admin-page="logs">🛡 Log Aktivitas</button>
@@ -278,6 +280,43 @@
           </div>
         </div>
 
+        
+        <!-- Admin: Video Pembahasan -->
+        <div id="adminPage-videos" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Manajemen Video Pembahasan</div>
+              <button class="btn btn-primary btn-sm" id="btnAddVideo">+ Tambah Video</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Urutan</th><th>Kategori</th><th>Judul Video</th><th>Durasi</th><th>Status</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="videosTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin: Info & Pengumuman -->
+        <div id="adminPage-info" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Manajemen Info &amp; Pengumuman</div>
+              <button class="btn btn-primary btn-sm" id="btnAddInfo">+ Tambah Informasi</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Pin</th><th>Kategori</th><th>Judul Informasi</th><th>Status</th><th>Tanggal</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="infoTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- Admin: Laporan Stok Soal -->
         <div id="adminPage-stock" class="hidden">
           <div class="card">
@@ -362,6 +401,8 @@
       <nav class="peserta-nav">
         <button class="p-nav-btn active" data-peserta-page="dashboard">Dashboard</button>
         <button class="p-nav-btn" data-peserta-page="materials">Materi</button>
+        <button class="p-nav-btn" data-peserta-page="videos">Video</button>
+        <button class="p-nav-btn" data-peserta-page="info">Info</button>
         <button class="p-nav-btn" data-peserta-page="history">Riwayat &amp; Analisis</button>
         <button class="p-nav-btn" id="btnPesertaLogout" style="color:#FCA5A5;">Keluar</button>
       </nav>
@@ -410,6 +451,50 @@
           </div>
           <div class="grid-kpi" id="pMatSummaryGrid" style="margin-bottom:18px;"></div>
           <div class="grid-3" id="pMaterialsGrid"></div>
+        </div>
+      </div>
+
+      
+      <!-- Peserta: Video Pembahasan -->
+      <div id="pesertaPage-videos" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🎬 Galeri Video Pembahasan Materi</div>
+              <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">Klik kartu video untuk langsung menonton pembahasan di dalam aplikasi.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-navy btn-sm p-vid-filter" data-vid-jenis="" id="btnVidAll">Semua (0)</button>
+              <button class="btn btn-outline btn-sm p-vid-filter" data-vid-jenis="TWK" id="btnVidTWK">TWK (0)</button>
+              <button class="btn btn-outline btn-sm p-vid-filter" data-vid-jenis="TIU" id="btnVidTIU">TIU (0)</button>
+              <button class="btn btn-outline btn-sm p-vid-filter" data-vid-jenis="TKP" id="btnVidTKP">TKP (0)</button>
+              <button class="btn btn-outline btn-sm p-vid-filter" data-vid-jenis="Umum" id="btnVidUmum">Umum (0)</button>
+            </div>
+          </div>
+          <div class="toolbar">
+            <input type="text" id="inpSearchVideo" class="form-control" style="min-width:260px;" placeholder="Cari judul atau topik video...">
+          </div>
+          <div class="video-grid" id="pVideosGrid"></div>
+        </div>
+      </div>
+
+      <!-- Peserta: Info & Pengumuman -->
+      <div id="pesertaPage-info" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📢 Informasi &amp; Pengumuman Terbaru</div>
+              <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">Jadwal penting, tips persiapan, dan pengumuman tambahan di luar materi pembelajaran.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-navy btn-sm p-info-filter" data-info-kat="">Semua</button>
+              <button class="btn btn-outline btn-sm p-info-filter" data-info-kat="Pengumuman">Pengumuman</button>
+              <button class="btn btn-outline btn-sm p-info-filter" data-info-kat="Jadwal">Jadwal</button>
+              <button class="btn btn-outline btn-sm p-info-filter" data-info-kat="Tips">Tips</button>
+              <button class="btn btn-outline btn-sm p-info-filter" data-info-kat="Lainnya">Lainnya</button>
+            </div>
+          </div>
+          <div id="pInfoListContainer"></div>
         </div>
       </div>
 
