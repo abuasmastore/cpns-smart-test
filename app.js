@@ -244,6 +244,8 @@
     questions: 'Manajemen Bank Soal SKD',
     import: 'Import Bank Soal Massal',
     materials: 'Manajemen Materi Pembelajaran',
+    videos: 'Manajemen Video Pembahasan',
+    info: 'Manajemen Info & Pengumuman',
     stock: 'Laporan Stok Soal SKD',
     settings: 'Pengaturan & Backup Database',
     logs: 'Log Aktivitas & Audit'
@@ -263,6 +265,8 @@
     else if (page === 'participants') loadAdminParticipants();
     else if (page === 'questions') loadAdminQuestions();
     else if (page === 'materials') loadAdminMaterials();
+    else if (page === 'videos') loadAdminVideos();
+    else if (page === 'info') loadAdminInfo();
     else if (page === 'stock') loadAdminStock();
     else if (page === 'settings') loadAdminSettings();
     else if (page === 'logs') loadAdminLogs();
@@ -931,7 +935,7 @@
 
   /* ==================== NAVIGASI PESERTA ==================== */
   function showPesertaPage(page) {
-    ['dashboard', 'materials', 'result', 'history'].forEach((p) => {
+    ['dashboard', 'materials', 'videos', 'info', 'result', 'history'].forEach((p) => {
       $('pesertaPage-' + p).classList.toggle('hidden', p !== page);
     });
     document.querySelectorAll('[data-peserta-page]').forEach((btn) => {
@@ -939,6 +943,8 @@
     });
     if (page === 'dashboard') loadPesertaDashboard();
     else if (page === 'materials') loadPesertaMaterials('');
+    else if (page === 'videos') loadPesertaVideos();
+    else if (page === 'info') loadPesertaInfo();
     else if (page === 'history') loadPesertaHistory();
   }
 
@@ -1614,6 +1620,266 @@
       toast('Tindakan penyimpanan halaman / lihat kode sumber dibatasi.', 'info');
       return false;
     }
+  });
+
+
+  /* ==================== ADMIN & PESERTA: VIDEO PEMBAHASAN & INFO ==================== */
+  function extractYouTubeId(url) {
+    if (!url) return '';
+    const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : '';
+  }
+
+  let _adminVideosCache = [];
+  async function loadAdminVideos() {
+    try {
+      const list = await callApi('admin.videos.list');
+      _adminVideosCache = list;
+      $('videosTableBody').innerHTML = list.length ? list.map((v) => `
+        <tr>
+          <td>${v.urutan}</td>
+          <td><span class="badge ${v.jenis_materi === 'TWK' ? 'badge-twk' : v.jenis_materi === 'TIU' ? 'badge-tiu' : v.jenis_materi === 'TKP' ? 'badge-tkp' : 'badge-warning'}">${esc(v.jenis_materi)}</span></td>
+          <td><strong>${esc(v.judul)}</strong><br><small style="color:var(--text-muted);">${esc(String(v.deskripsi || '').substring(0, 70))}</small></td>
+          <td>${esc(v.durasi || '-')}</td>
+          <td><span class="badge ${v.status_publikasi === 'Published' ? 'badge-success' : 'badge-warning'}">${esc(v.status_publikasi)}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="window.__editVideo('${esc(v.video_id)}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="window.__delVideo('${esc(v.video_id)}')">Hapus</button>
+          </td>
+        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;">Belum ada video pembahasan.</td></tr>';
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  function openVideoModal(v = null) {
+    openModal(v ? 'Edit Video Pembahasan' : 'Tambah Video Pembahasan Baru', `
+      <form id="formVideo">
+        <input type="hidden" name="video_id" value="${esc(v ? v.video_id : '')}">
+        <div class="grid-3">
+          <div class="form-group">
+            <label>Kategori</label>
+            <select class="form-control" name="jenis_materi">
+              ${['TWK','TIU','TKP','Umum'].map((j) => `<option value="${j}" ${(v && v.jenis_materi === j) ? 'selected' : ''}>${j}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group"><label>Durasi (mis. 12:30)</label><input class="form-control" name="durasi" value="${esc(v ? v.durasi : '')}" placeholder="12:30"></div>
+          <div class="form-group"><label>Urutan</label><input type="number" class="form-control" name="urutan" value="${esc(v ? v.urutan : 1)}"></div>
+        </div>
+        <div class="form-group"><label>Judul Video *</label><input class="form-control" name="judul" value="${esc(v ? v.judul : '')}" required></div>
+        <div class="form-group"><label>Link Video YouTube *</label><input class="form-control" name="video_url" value="${esc(v ? v.video_url : '')}" placeholder="https://youtu.be/..." required></div>
+        <div class="form-group"><label>Deskripsi Singkat</label><textarea class="form-control" name="deskripsi">${esc(v ? v.deskripsi : '')}</textarea></div>
+        <div class="form-group">
+          <label>Status Publikasi</label>
+          <select class="form-control" name="status_publikasi">
+            <option value="Published" ${(!v || v.status_publikasi === 'Published') ? 'selected' : ''}>Published</option>
+            <option value="Draft" ${(v && v.status_publikasi === 'Draft') ? 'selected' : ''}>Draft</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Simpan Video</button>
+      </form>
+    `);
+    $('formVideo').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await callApi('admin.videos.save', Object.fromEntries(new FormData(e.target).entries()));
+        toast('Video pembahasan berhasil disimpan!', 'success');
+        closeModal();
+        loadAdminVideos();
+      } catch (err) { toast(err.message, 'error'); }
+    };
+  }
+  $('btnAddVideo').onclick = () => openVideoModal(null);
+  window.__editVideo = (id) => {
+    const v = _adminVideosCache.find((x) => x.video_id === id);
+    if (v) openVideoModal(v);
+  };
+  window.__delVideo = async (id) => {
+    if (!confirm('Hapus video ini?')) return;
+    try {
+      await callApi('admin.videos.delete', { video_id: id });
+      toast('Video dihapus.', 'success');
+      loadAdminVideos();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
+  let _adminInfoCache = [];
+  async function loadAdminInfo() {
+    try {
+      const list = await callApi('admin.announcements.list');
+      _adminInfoCache = list;
+      $('infoTableBody').innerHTML = list.length ? list.map((it) => `
+        <tr>
+          <td>${String(it.pin_penting) === 'true' ? '📌' : '-'}</td>
+          <td><span class="badge badge-twk">${esc(it.kategori_info)}</span></td>
+          <td><strong>${esc(it.judul)}</strong></td>
+          <td><span class="badge ${it.status_publikasi === 'Published' ? 'badge-success' : 'badge-warning'}">${esc(it.status_publikasi)}</span></td>
+          <td style="white-space:nowrap;">${formatDate(it.created_at)}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="window.__editInfo('${esc(it.announcement_id)}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="window.__delInfo('${esc(it.announcement_id)}')">Hapus</button>
+          </td>
+        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;">Belum ada informasi.</td></tr>';
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  function openInfoModal(it = null) {
+    const isPin = it && String(it.pin_penting) === 'true';
+    openModal(it ? 'Edit Informasi' : 'Tambah Informasi / Pengumuman Baru', `
+      <form id="formInfo">
+        <input type="hidden" name="announcement_id" value="${esc(it ? it.announcement_id : '')}">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Kategori Info</label>
+            <select class="form-control" name="kategori_info">
+              ${['Pengumuman','Jadwal','Tips','Lainnya'].map((k) => `<option value="${k}" ${(it && it.kategori_info === k) ? 'selected' : ''}>${k}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select class="form-control" name="status_publikasi">
+              <option value="Published" ${(!it || it.status_publikasi === 'Published') ? 'selected' : ''}>Published</option>
+              <option value="Draft" ${(it && it.status_publikasi === 'Draft') ? 'selected' : ''}>Draft</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label>Judul Informasi *</label><input class="form-control" name="judul" value="${esc(it ? it.judul : '')}" required></div>
+        <div class="form-group"><label>Isi Informasi</label><textarea class="form-control" name="isi" style="min-height:130px;">${esc(it ? it.isi : '')}</textarea></div>
+        <div class="form-group"><label>Link Terkait (opsional)</label><input class="form-control" name="link_url" value="${esc(it ? it.link_url : '')}" placeholder="https://..."></div>
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom:16px; cursor:pointer; font-size:13.5px; font-weight:600; color:var(--navy);">
+          <input type="checkbox" name="pin_penting" ${isPin ? 'checked' : ''}> 📌 Tandai sebagai Informasi Penting (tampil paling atas)
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Simpan Informasi</button>
+      </form>
+    `);
+    $('formInfo').onsubmit = async (e) => {
+      e.preventDefault();
+      const obj = Object.fromEntries(new FormData(e.target).entries());
+      obj.pin_penting = Boolean(e.target.pin_penting && e.target.pin_penting.checked);
+      try {
+        await callApi('admin.announcements.save', obj);
+        toast('Informasi berhasil disimpan!', 'success');
+        closeModal();
+        loadAdminInfo();
+      } catch (err) { toast(err.message, 'error'); }
+    };
+  }
+  $('btnAddInfo').onclick = () => openInfoModal(null);
+  window.__editInfo = (id) => {
+    const it = _adminInfoCache.find((x) => x.announcement_id === id);
+    if (it) openInfoModal(it);
+  };
+  window.__delInfo = async (id) => {
+    if (!confirm('Hapus informasi ini?')) return;
+    try {
+      await callApi('admin.announcements.delete', { announcement_id: id });
+      toast('Informasi dihapus.', 'success');
+      loadAdminInfo();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
+  let _pVideosCache = [];
+  let _pVidJenisFilter = '';
+  async function loadPesertaVideos() {
+    try {
+      const list = await callApi('participant.videos');
+      _pVideosCache = list;
+      const cAll = list.length;
+      const cTWK = list.filter((v) => v.jenis_materi === 'TWK').length;
+      const cTIU = list.filter((v) => v.jenis_materi === 'TIU').length;
+      const cTKP = list.filter((v) => v.jenis_materi === 'TKP').length;
+      const cUmum = list.filter((v) => v.jenis_materi === 'Umum').length;
+      if ($('btnVidAll')) $('btnVidAll').textContent = `Semua (${cAll})`;
+      if ($('btnVidTWK')) $('btnVidTWK').textContent = `TWK (${cTWK})`;
+      if ($('btnVidTIU')) $('btnVidTIU').textContent = `TIU (${cTIU})`;
+      if ($('btnVidTKP')) $('btnVidTKP').textContent = `TKP (${cTKP})`;
+      if ($('btnVidUmum')) $('btnVidUmum').textContent = `Umum (${cUmum})`;
+      renderPesertaVideosGrid();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  function renderPesertaVideosGrid() {
+    const q = ($('inpSearchVideo') ? $('inpSearchVideo').value : '').toLowerCase().trim();
+    document.querySelectorAll('.p-vid-filter').forEach((b) => {
+      b.className = 'btn btn-sm p-vid-filter ' + (b.dataset.vidJenis === _pVidJenisFilter ? 'btn-navy' : 'btn-outline');
+    });
+    const filtered = _pVideosCache.filter((v) => {
+      if (_pVidJenisFilter && v.jenis_materi !== _pVidJenisFilter) return false;
+      if (q && !(String(v.judul) + ' ' + String(v.deskripsi || '')).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    $('pVideosGrid').innerHTML = filtered.length ? filtered.map((v) => {
+      const ytId = extractYouTubeId(v.video_url);
+      const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '';
+      const bCls = v.jenis_materi === 'TWK' ? 'badge-twk' : v.jenis_materi === 'TIU' ? 'badge-tiu' : v.jenis_materi === 'TKP' ? 'badge-tkp' : 'badge-warning';
+      return `
+        <div class="video-card" onclick="window.__playVideo('${esc(v.video_id)}')">
+          <div class="video-thumb-wrap">
+            ${thumb ? `<img src="${esc(thumb)}" alt="${esc(v.judul)}" loading="lazy">` : ''}
+            <div class="video-play-btn"><div class="video-play-circle">▶</div></div>
+            ${v.durasi ? `<span class="video-duration">${esc(v.durasi)}</span>` : ''}
+          </div>
+          <div class="video-body">
+            <div><span class="badge ${bCls}">${esc(v.jenis_materi)}</span></div>
+            <div class="video-title">${esc(v.judul)}</div>
+            <div class="video-desc">${esc(String(v.deskripsi || '').substring(0, 95))}${String(v.deskripsi || '').length > 95 ? '...' : ''}</div>
+          </div>
+        </div>`;
+    }).join('') : '<p style="color:var(--text-muted);">Belum ada video pada kategori ini.</p>';
+  }
+
+  document.querySelectorAll('.p-vid-filter').forEach((b) => {
+    b.onclick = () => { _pVidJenisFilter = b.dataset.vidJenis; renderPesertaVideosGrid(); };
+  });
+  if ($('inpSearchVideo')) $('inpSearchVideo').addEventListener('input', renderPesertaVideosGrid);
+
+  window.__playVideo = (id) => {
+    const v = _pVideosCache.find((x) => x.video_id === id);
+    if (!v) return;
+    const embed = extractYouTubeEmbed(v.video_url);
+    openModal(v.judul, `
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <span class="badge ${v.jenis_materi === 'TWK' ? 'badge-twk' : v.jenis_materi === 'TIU' ? 'badge-tiu' : v.jenis_materi === 'TKP' ? 'badge-tkp' : 'badge-warning'}">${esc(v.jenis_materi)}</span>
+        ${v.durasi ? `<small style="color:var(--text-muted); font-weight:600;">⏱ Durasi: ${esc(v.durasi)}</small>` : ''}
+      </div>
+      ${embed ? `<div class="video-embed"><iframe src="${esc(embed)}?rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>` : `<div class="alert alert-warning">Format link video belum dikenali. <a href="${esc(v.video_url)}" target="_blank">Buka Video ↗</a></div>`}
+      ${v.deskripsi ? `<div style="white-space:pre-wrap; font-size:14px; line-height:1.65; margin-top:10px; color:var(--text-secondary);">${esc(v.deskripsi)}</div>` : ''}
+    `, true);
+  };
+
+  let _pInfoCache = [];
+  let _pInfoKatFilter = '';
+  async function loadPesertaInfo() {
+    try {
+      const list = await callApi('participant.announcements');
+      _pInfoCache = list;
+      renderPesertaInfoList();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  function renderPesertaInfoList() {
+    document.querySelectorAll('.p-info-filter').forEach((b) => {
+      b.className = 'btn btn-sm p-info-filter ' + (b.dataset.infoKat === _pInfoKatFilter ? 'btn-navy' : 'btn-outline');
+    });
+    const filtered = _pInfoCache.filter((it) => !_pInfoKatFilter || it.kategori_info === _pInfoKatFilter);
+    $('pInfoListContainer').innerHTML = filtered.length ? filtered.map((it) => {
+      const pinned = String(it.pin_penting) === 'true';
+      return `
+        <div class="info-card ${pinned ? 'pinned' : ''}">
+          <div class="info-card-head">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${pinned ? '<span class="badge badge-warning">📌 Penting</span>' : ''}
+              <span class="badge badge-twk">${esc(it.kategori_info)}</span>
+              <strong style="font-size:15.5px; color:var(--navy);">${esc(it.judul)}</strong>
+            </div>
+            <small style="color:var(--text-muted);">${formatDate(it.created_at)}</small>
+          </div>
+          <div style="white-space:pre-wrap; font-size:14px; line-height:1.65; color:var(--text-secondary);">${esc(it.isi)}</div>
+          ${it.link_url ? `<div style="margin-top:12px;"><a href="${esc(it.link_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Buka Tautan Terkait ↗</a></div>` : ''}
+        </div>`;
+    }).join('') : '<p style="color:var(--text-muted);">Belum ada informasi pada kategori ini.</p>';
+  }
+
+  document.querySelectorAll('.p-info-filter').forEach((b) => {
+    b.onclick = () => { _pInfoKatFilter = b.dataset.infoKat; renderPesertaInfoList(); };
   });
 
   initApp();
