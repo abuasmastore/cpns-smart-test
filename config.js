@@ -4,6 +4,6 @@
  * Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
  */
 window.CPNS_CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbwFkp2O_sin_b1xchfsUWtJlDmH9FP8GFwfqV4QWlPW0QlZmL7SaLfa1FOruzACnfam/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbwqYYr3VmOa5bMsjsZg8ciohd2C3u0CPaDlxYGiHuvnJuxSTMgn9os4ARM7dzDzCGyQ/exec',
   APP_VERSION: '1.0.0'
 };
