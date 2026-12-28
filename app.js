@@ -288,6 +288,7 @@
         <div class="kpi-card"><div class="kpi-label">Bank Soal TIU (Aktif)</div><div class="kpi-value">${k.totalTIU}</div><div class="kpi-sub">Kuota/simulasi: 35</div></div>
         <div class="kpi-card"><div class="kpi-label">Bank Soal TKP (Aktif)</div><div class="kpi-value">${k.totalTKP}</div><div class="kpi-sub">Kuota/simulasi: 45</div></div>
         <div class="kpi-card success"><div class="kpi-label">Materi Pembelajaran</div><div class="kpi-value">${k.totalMaterials}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Video Pembahasan</div><div class="kpi-value">${k.totalVideos || 0}</div><div class="kpi-sub">Total video terinput</div></div>
         <div class="kpi-card warning"><div class="kpi-label">Total Simulasi Selesai</div><div class="kpi-value">${k.totalSimulations}</div></div>
         <div class="kpi-card navy"><div class="kpi-label">Rata-Rata Nilai</div><div class="kpi-value">${k.averageScore}</div><div class="kpi-sub">Maksimal: 550</div></div>
       `;
