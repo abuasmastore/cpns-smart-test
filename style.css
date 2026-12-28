@@ -805,3 +805,17 @@
   .info-card.pinned { border-left-color: var(--warning); background: #FFFDF5; }
   .info-card:hover { box-shadow: var(--shadow); }
   .info-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+
+
+  /* ===== LOCKED TRIAL OVERLAY & TIER BADGES ===== */
+  .is-locked-card { position: relative; opacity: 0.92; border-style: dashed !important; border-color: #FCD34D !important; }
+  .lock-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D;
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  }
+  .btn-wa {
+    background: linear-gradient(135deg, #22C55E 0%, #16A34A 100%);
+    color: #fff; box-shadow: 0 6px 18px rgba(22, 163, 74, 0.32);
+  }
+  .btn-wa:hover { box-shadow: 0 10px 24px rgba(22, 163, 74, 0.42); }
